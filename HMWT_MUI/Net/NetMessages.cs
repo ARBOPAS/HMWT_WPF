@@ -375,6 +375,9 @@ namespace HMWT_MUI.Net
         [JsonPropertyName("fileName")] public string FileName { get; set; } = "";
         [JsonPropertyName("fileSize")] public long FileSize { get; set; }
         [JsonPropertyName("fileId")] public string FileId { get; set; } = "";
+
+        /// <summary>Стикер из пака: рисуется маленьким, не как обычная картинка.</summary>
+        [JsonPropertyName("sticker")] public bool Sticker { get; set; }
     }
 
     /// <summary>Клиент просит у хоста картинку из истории, которой нет в памяти.</summary>
@@ -441,6 +444,9 @@ namespace HMWT_MUI.Net
         [JsonPropertyName("image")] public string ImageBase64 { get; set; } = "";
         [JsonPropertyName("imageExt")] public string ImageExtension { get; set; } = "";
         [JsonPropertyName("imageName")] public string ImageName { get; set; } = "";
+
+        /// <summary>Это стикер: в ленте показываем маленьким, а не во всю ширину.</summary>
+        [JsonPropertyName("sticker")] public bool Sticker { get; set; }
     }
 
     /// <summary>

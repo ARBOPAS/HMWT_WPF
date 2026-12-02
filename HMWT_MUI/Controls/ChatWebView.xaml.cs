@@ -172,7 +172,8 @@ namespace HMWT_MUI.Controls
                     id = e.ImageId ?? "",
                     fileId = e.FileId ?? "",
                     fileName = e.FileName ?? "",
-                    fileSize = e.FileSize
+                    fileSize = e.FileSize,
+                    sticker = e.Sticker
                 }).ToList()
             };
 
@@ -181,6 +182,32 @@ namespace HMWT_MUI.Controls
         }
 
         /// <summary>Картинка догрузилась с хоста — подменяем её в уже нарисованной ленте.</summary>
+        /// <summary>
+        /// Обновляет прогресс скачивания файла на его карточке в ленте.
+        /// percent = 0 — спрятать полосу, 100 — «скачано».
+        /// </summary>
+        public void UpdateFileProgress(string fileId, int percent)
+        {
+            if (string.IsNullOrWhiteSpace(fileId)) return;
+
+            try
+            {
+                if (!IsReady || _core == null) return;
+
+                string payload = JsonSerializer.Serialize(new
+                {
+                    type = "fileProgress",
+                    id = fileId,
+                    percent = Math.Max(0, Math.Min(100, percent))
+                }, _json);
+                _core.PostWebMessageAsJson(payload);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ChatWeb] прогресс файла: {ex.Message}");
+            }
+        }
+
         public void UpdateImage(string imageId, string base64, string extension)
         {
             if (!IsReady || _core == null || string.IsNullOrWhiteSpace(imageId)) return;
@@ -274,11 +301,15 @@ namespace HMWT_MUI.Controls
   .roll .meta { color: #C7B27A; font-size: 11px; margin-top: 2px; }
   .system { border-style: dashed; color: #8B95B4; text-align: center; padding: 6px 10px; }
   .image { display: block; margin-top: 7px; max-width: 100%; max-height: 360px; border-radius: 6px; }
+.image.sticker { max-width: 148px; max-height: 148px; margin-top: 6px; }
   .missing { color: #E06A63; font-size: 11px; margin-top: 6px; }
   .file-card { margin-top: 7px; border: 1px solid #2B3352; border-radius: 8px; padding: 8px 10px; background: #10162A; }
   .file-name { color: #ECE4D0; font-weight: 600; word-break: break-all; }
   .file-meta { color: #8B95B4; font-size: 11px; margin-top: 3px; }
-  .file-save { margin-top: 7px; cursor: pointer; border: 1px solid #2A6A74; background: #151B2E;
+  .file-progress { margin-top: 7px; height: 4px; border-radius: 2px; background: #1B2440; overflow: hidden; display: none; }
+.file-progress-fill { height: 100%; width: 0; background: #D9A94E; transition: width 0.2s ease; }
+.file-progress-label { margin-top: 3px; color: #8B95B4; font-size: 10.5px; display: none; }
+.file-save { margin-top: 7px; cursor: pointer; border: 1px solid #2A6A74; background: #151B2E;
                color: #5FD4DD; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
   .file-save:hover { background: #1B2440; }
   .file-actions { margin-top: 6px; display: flex; gap: 12px; }
@@ -324,6 +355,7 @@ window.chrome.webview.addEventListener('message', (e) => {
   if (m.type === 'feed') render(m.entries || []);
   else if (m.type === 'append') append(m.entries || []);
   else if (m.type === 'image') updateImage(m);
+  else if (m.type === 'fileProgress') setFileProgress(m.id, m.percent);
 });
 window.chrome.webview.postMessage({ type: 'ready' });
 
@@ -353,7 +385,7 @@ function rowFor(e) {
   } else {
     if (e.text) row.appendChild(el('div', 'text', e.text));
     if (e.kind === 3 && e.image) {
-      row.appendChild(makeImage(e.image, e.ext, e.name));
+      row.appendChild(makeImage(e.image, e.ext, e.name, e.sticker));
     } else if (e.kind === 3) {
       row.appendChild(el('div', 'missing', 'Картинка недоступна в истории'));
     } else if (e.kind === 4 && e.fileId) {
@@ -367,8 +399,20 @@ function rowFor(e) {
 // получатель не нажал «Сохранить…» — размер показывается заранее.
 function makeFileCard(e) {
   const card = el('div', 'file-card');
+  card.dataset.fileId = e.fileId || '';
   card.appendChild(el('div', 'file-name', e.fileName || 'файл'));
   card.appendChild(el('div', 'file-meta', humanSize(e.fileSize || 0) + ' · нажмите «Сохранить…», чтобы скачать'));
+
+  // Полоса прогресса: появляется, когда файл реально качается
+  const progress = el('div', 'file-progress');
+  const progressBar = el('div', 'file-progress-fill');
+  progress.appendChild(progressBar);
+  progress.style.display = 'none';
+  card.appendChild(progress);
+
+  const progressLabel = el('div', 'file-progress-label', '');
+  progressLabel.style.display = 'none';
+  card.appendChild(progressLabel);
 
   const button = el('button', 'file-save', 'Сохранить…');
   button.addEventListener('click', () => {
@@ -399,6 +443,33 @@ function makeFileCard(e) {
   return card;
 }
 
+// Прогресс скачивания файла: 0 — спрятать, 100 — «скачано».
+function setFileProgress(id, percent) {
+  const p = Math.max(0, Math.min(100, parseInt(percent, 10) || 0));
+  const cards = document.querySelectorAll('.file-card');
+  for (const card of cards) {
+    if (card.dataset.fileId !== (id || '')) continue;
+
+    const bar = card.querySelector('.file-progress');
+    const fill = card.querySelector('.file-progress-fill');
+    const label = card.querySelector('.file-progress-label');
+
+    if (p <= 0) {
+      if (bar) bar.style.display = 'none';
+      if (label) label.style.display = 'none';
+      return;
+    }
+
+    if (bar) bar.style.display = 'block';
+    if (fill) fill.style.width = p + '%';
+    if (label) {
+      label.style.display = 'block';
+      label.textContent = p >= 100 ? 'скачано' : 'загрузка ' + p + '%';
+    }
+    return;
+  }
+}
+
 function humanSize(bytes) {
   if (!bytes) return '0 Б';
   if (bytes >= 1024 * 1024 * 1024) return (bytes / 1024 / 1024 / 1024).toFixed(1) + ' ГБ';
@@ -406,9 +477,9 @@ function humanSize(bytes) {
   if (bytes >= 1024) return Math.round(bytes / 1024) + ' КБ';
   return bytes + ' Б';
 }
-function makeImage(base64, ext, name) {
+function makeImage(base64, ext, name, sticker) {
   const img = document.createElement('img');
-  img.className = 'image';
+  img.className = sticker ? 'image sticker' : 'image';
   const e2 = (ext || '.png').replace('.', '');
   img.src = 'data:image/' + (e2 === 'jpg' ? 'jpeg' : e2) + ';base64,' + base64;
   img.alt = name || 'картинка';

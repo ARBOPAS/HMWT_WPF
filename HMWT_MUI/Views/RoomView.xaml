@@ -281,7 +281,6 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- Достаточная высота для текста: 36 пикселей не хватало, и вводимое
                      сообщение не отображалось. MinWidth у кнопки не даёт ей сжаться
@@ -289,26 +288,34 @@
                 <TextBox Grid.Column="0" x:Name="txtChatInput" Style="{StaticResource RoomField}"
                          MinHeight="46" MaxHeight="150" AcceptsReturn="True" TextWrapping="Wrap"
                          VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
-                         ToolTip="Enter — отправить, Shift+Enter — новая строка" KeyDown="TxtChatInput_KeyDown"/>
+                         ToolTip="Enter — отправить, Shift+Enter — новая строка" PreviewKeyDown="TxtChatInput_PreviewKeyDown"/>
                 <Button Grid.Column="1" x:Name="btnChatIcon" Style="{StaticResource RoomGhostBtn}"
-                        Margin="10,0,0,0" MinWidth="96" MinHeight="46" Click="BtnChatIcon_Click"
-                        ToolTip="Отправить иконку приложения (стикер)"><StackPanel Orientation="Horizontal"><helpers:IconView Kind="sparkle" IconSize="15" IconBrush="{StaticResource B.Mute}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="Иконка" VerticalAlignment="Center"/></StackPanel></Button>
-                <Button Grid.Column="2" x:Name="btnChatGifs" Style="{StaticResource RoomGhostBtn}"
-                        Margin="8,0,0,0" MinWidth="86" MinHeight="46" Click="BtnChatGifs_Click"
-                        ToolTip="Избранные гифки: отправка в чат одним кликом"><StackPanel Orientation="Horizontal"><helpers:IconView Kind="star" IconSize="15" IconBrush="{StaticResource B.Mute}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="Гифки" VerticalAlignment="Center"/></StackPanel></Button>
-                <Button Grid.Column="3" x:Name="btnAttachImage" Style="{StaticResource RoomGhostBtn}"
-                        Margin="8,0,0,0" MinWidth="106" MinHeight="46" Click="BtnAttachImage_Click"
-                        ToolTip="Отправить картинку или гифку в чат"><StackPanel Orientation="Horizontal"><helpers:IconView Kind="image" IconSize="15" IconBrush="{StaticResource B.Mute}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="Картинка" VerticalAlignment="Center"/></StackPanel></Button>
-                <Button Grid.Column="4" x:Name="btnAttachFile" Style="{StaticResource RoomGhostBtn}"
-                        Margin="8,0,0,0" MinWidth="86" MinHeight="46" Click="BtnAttachFile_Click"
-                        ToolTip="Отправить файл (docx, xlsx, md…). Размер не ограничен; получатель скачает его сам"><StackPanel Orientation="Horizontal"><helpers:IconView Kind="scroll" IconSize="15" IconBrush="{StaticResource B.Mute}" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock Text="Файл" VerticalAlignment="Center"/></StackPanel></Button>
-                <Button Grid.Column="5" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
+                        Margin="10,0,0,0" MinWidth="46" MinHeight="46" Click="BtnChatIcon_Click"
+                        FontFamily="Segoe UI Emoji" FontSize="20" Content="😀"
+                        ToolTip="Иконки: отправить иконку приложения в чат"/>
+                <Button Grid.Column="2" x:Name="btnChatStickers" Style="{StaticResource RoomGhostBtn}"
+                        Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnChatStickers_Click"
+                        FontFamily="Segoe UI Emoji" FontSize="20" Content="🧩"
+                        ToolTip="Стикеры: паки с картинками и гифками"/>
+                <Button Grid.Column="3" x:Name="btnAttach" Style="{StaticResource RoomGhostBtn}"
+                        Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnAttach_Click"
+                        FontFamily="Segoe UI Emoji" FontSize="20" Content="📎"
+                        ToolTip="Прикрепить: гифка из избранного, картинка или файл">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Гифка из избранного" Click="BtnChatGifs_Click"/>
+                            <MenuItem Header="Картинка или гифка с компьютера" Click="BtnAttachImage_Click"/>
+                            <MenuItem Header="Файл любого размера" Click="BtnAttachFile_Click"/>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <Button Grid.Column="4" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
                         Margin="8,0,0,0" MinWidth="120" MinHeight="46" Click="BtnSendChat_Click"/>
             </Grid>
         </Border>
 
         <!-- Избранные гифки: всплывает над кнопкой, как в Discord -->
-        <Popup x:Name="gifPopup" PlacementTarget="{Binding ElementName=btnChatGifs}"
+        <Popup x:Name="gifPopup" PlacementTarget="{Binding ElementName=btnAttach}"
                Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
             <Border Background="{StaticResource B.Panel}" BorderBrush="{StaticResource B.AccentEdge}"
                     BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
@@ -316,6 +323,18 @@
                     <DropShadowEffect BlurRadius="22" ShadowDepth="0" Color="#000000" Opacity="0.7"/>
                 </Border.Effect>
                 <controls:ChatGifPanel x:Name="gifPanel"/>
+            </Border>
+        </Popup>
+
+        <!-- Стикеры: паки с картинками/гифками, всплывают над кнопкой -->
+        <Popup x:Name="stickerPopup" PlacementTarget="{Binding ElementName=btnChatStickers}"
+               Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+            <Border Background="{StaticResource B.Panel}" BorderBrush="{StaticResource B.AccentEdge}"
+                    BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="22" ShadowDepth="0" Color="#000000" Opacity="0.7"/>
+                </Border.Effect>
+                <controls:StickerPanel x:Name="stickerPanel"/>
             </Border>
         </Popup>
     </Grid>

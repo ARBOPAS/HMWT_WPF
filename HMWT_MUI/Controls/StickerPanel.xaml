@@ -1,0 +1,37 @@
+<UserControl x:Class="HMWT_MUI.Controls.StickerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="360">
+    <StackPanel>
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="cbPack" Grid.Column="0" Height="30" Style="{StaticResource DarkComboBox}"
+                      SelectionChanged="CbPack_SelectionChanged" ToolTip="Пак стикеров"/>
+            <Button Grid.Column="1" x:Name="btnNewPack" Content="+ пак" Height="30" Margin="6,0,0,0"
+                    Style="{StaticResource GhostBtn}" Padding="10,0" Click="BtnNewPack_Click"
+                    ToolTip="Создать новый пак"/>
+            <Button Grid.Column="2" x:Name="btnDeletePack" Content="удалить" Height="30" Margin="6,0,0,0"
+                    Style="{StaticResource GhostBtn}" Padding="8,0" Click="BtnDeletePack_Click"
+                    ToolTip="Удалить пак вместе со стикерами"/>
+        </Grid>
+
+        <Border Background="{StaticResource B.Slate}" BorderBrush="{StaticResource B.Line}"
+                BorderThickness="1" CornerRadius="8" Padding="6">
+            <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                <WrapPanel x:Name="spStickers"/>
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock x:Name="txtEmpty" Text="В паке пока нет стикеров"
+                   Foreground="{StaticResource B.Mute}" FontSize="11" FontStyle="Italic"
+                   Margin="2,8,0,0" Visibility="Collapsed"/>
+
+        <Button x:Name="btnAddSticker" Content="Добавить стикер…" Height="32" Margin="0,10,0,0"
+                Style="{StaticResource ActionBtn}" Click="BtnAddSticker_Click"
+                ToolTip="PNG, JPG, GIF или WebP — можно несколько сразу"/>
+    </StackPanel>
+</UserControl>

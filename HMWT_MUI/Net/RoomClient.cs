@@ -67,6 +67,9 @@ namespace HMWT_MUI.Net
 
         /// <summary>Файл чата получен целиком: (id, байты). Протокол 23.</summary>
         public Action<string, byte[]> ChatFileReceived { get; set; }
+
+        /// <summary>Сколько процентов файла чата уже получено: (id, процент).</summary>
+        public Action<string, int> ChatFileProgress { get; set; }
         public Action<TradeMessage> TradeReceived { get; set; }
         public Action<FeedEntry> FeedReceived { get; set; }
         public Action<string, string, bool> ConnectionChanged { get; set; }  // (состояние, текст, подключён)
@@ -627,13 +630,15 @@ namespace HMWT_MUI.Net
             => SendAsync(new NetMessage(MsgType.Trade, trade));
 
         /// <summary>Картинка/гифка в чат вместе с подписью.</summary>
-        public Task SendChatImageAsync(string text, string base64, string extension, string fileName)
+        public Task SendChatImageAsync(string text, string base64, string extension, string fileName,
+            bool sticker = false)
             => SendAsync(new NetMessage(MsgType.ChatSend, new ChatSendRequest
             {
                 Text = text ?? "",
                 ImageBase64 = base64 ?? "",
                 ImageExtension = extension ?? "",
-                ImageName = fileName ?? ""
+                ImageName = fileName ?? "",
+                Sticker = sticker
             }));
 
         /// <summary>
@@ -777,6 +782,7 @@ namespace HMWT_MUI.Net
             try { data = Convert.FromBase64String(part.Base64 ?? ""); }
             catch { return; }
 
+            int percent = 0;
             ChatFileIncoming assembly;
             lock (_chatFileIncoming)
             {
@@ -796,6 +802,9 @@ namespace HMWT_MUI.Net
                     assembly.Received++;
                 }
 
+                percent = Math.Max(1, Math.Min(100, assembly.Received * 100 / assembly.Total));
+                Events?.ChatFileProgress?.Invoke(part.FileId, percent);
+
                 if (assembly.Received < assembly.Total) return;
                 _chatFileIncoming.Remove(part.FileId);
             }
@@ -806,7 +815,10 @@ namespace HMWT_MUI.Net
 
             byte[] complete = buffer.ToArray();
             if (complete.Length > 0)
+            {
+                Events?.ChatFileProgress?.Invoke(part.FileId, 100);
                 Events?.ChatFileReceived?.Invoke(part.FileId, complete);
+            }
         }
 
         /// <summary>Просит у хоста файл из чата (после подтверждения размера).</summary>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   Проверка интерфейса комнаты: вкладка «Отряд» и панель в главном окне.
 
@@ -121,6 +121,10 @@
       <Link>App\Controls\ChatGifPanel.xaml.cs</Link>
       <DependentUpon>ChatGifPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="..\HMWT_MUI\Controls\StickerPanel.xaml.cs">
+      <Link>App\Controls\StickerPanel.xaml.cs</Link>
+      <DependentUpon>StickerPanel.xaml</DependentUpon>
+    </Compile>
     <Compile Include="..\HMWT_MUI\Helpers\NameMatch.cs"><Link>App\NameMatch.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Windows\MessageDialog.cs"><Link>App\MessageDialog.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\GifAnimator.cs"><Link>App\GifAnimator.cs</Link></Compile>
@@ -149,7 +153,8 @@
     <Compile Include="..\HMWT_MUI\Services\SrdItemImporter.cs"><Link>App\SrdItemImporter.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\SummonService.cs"><Link>App\SummonService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\ChatFavoritesService.cs"><Link>App\ChatFavoritesService.cs</Link></Compile>
-        <Compile Include="..\HMWT_MUI\Services\DataPackService.cs"><Link>App\DataPackService.cs</Link></Compile>
+        <Compile Include="..\HMWT_MUI\Services\StickerService.cs"><Link>App\StickerService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\DataPackService.cs"><Link>App\DataPackService.cs</Link></Compile>
 <Compile Include="..\HMWT_MUI\Services\ChatFileStore.cs"><Link>App\ChatFileStore.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\CharacterDefenseCatalog.cs"><Link>App\CharacterDefenseCatalog.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\SpellJsonImporter.cs"><Link>App\SpellJsonImporter.cs</Link></Compile>
@@ -279,6 +284,11 @@
     </Page>
     <Page Include="..\HMWT_MUI\Controls\ChatWebView.xaml">
       <Link>App\Controls\ChatWebView.xaml</Link>
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="..\HMWT_MUI\Controls\StickerPanel.xaml">
+      <Link>App\Controls\StickerPanel.xaml</Link>
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

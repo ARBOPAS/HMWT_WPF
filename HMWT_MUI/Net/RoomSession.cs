@@ -209,6 +209,9 @@ namespace HMWT_MUI.Net
         /// <summary>Картинка карты собрана у игрока: (хэш, путь к файлу).</summary>
         public event Action<string, string> MapImageReady;
 
+        /// <summary>Скачивание файла из чата: (id файла, процент).</summary>
+        public event Action<string, int> ChatFileProgress;
+
         /// <summary>Скачивание картинки карты: (хэш, процент). Для строки состояния.</summary>
         public event Action<string, int> MapImageProgress;
 
@@ -441,6 +444,7 @@ namespace HMWT_MUI.Net
                 _client.Events.PingReceived = (x, y) => Pinged?.Invoke(x, y);
                 _client.Events.TradeReceived = HandleIncomingTrade;
                 _client.Events.ChatFileReceived = (id, bytes) => ChatFileReady?.Invoke(id, bytes);
+                _client.Events.ChatFileProgress = (id, percent) => ChatFileProgress?.Invoke(id, percent);
                 _client.Events.ChatImageReceived = (id, b64, ext) =>
                 {
                     lock (_clientFeedLock)
@@ -876,7 +880,8 @@ namespace HMWT_MUI.Net
         }
 
         /// <summary>Отправляет картинку/гифку в общий чат (с необязательной подписью).</summary>
-        public bool PublishChatImage(string caption, byte[] bytes, string extension, string fileName)
+        public bool PublishChatImage(string caption, byte[] bytes, string extension, string fileName,
+            bool sticker = false)
         {
             if (!IsActive || bytes == null || bytes.Length == 0) return false;
             if (bytes.Length > NetLimits.ChatImageMaxBytes) return false;
@@ -911,7 +916,8 @@ namespace HMWT_MUI.Net
                     ImageBase64 = base64,
                     ImageExtension = ext,
                     ImageName = fileName ?? "",
-                    ImageId = Guid.NewGuid().ToString("N")
+                    ImageId = Guid.NewGuid().ToString("N"),
+                    Sticker = sticker
                 };
                 _server.AddFeed(entry);
                 _server.BroadcastChat(entry);
@@ -919,7 +925,7 @@ namespace HMWT_MUI.Net
             }
             else
             {
-                _ = _client.SendChatImageAsync(text, base64, ext, fileName ?? "");
+                _ = _client.SendChatImageAsync(text, base64, ext, fileName ?? "", sticker);
             }
 
             return true;

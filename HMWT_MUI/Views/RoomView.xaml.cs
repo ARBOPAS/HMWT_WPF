@@ -122,11 +122,20 @@ namespace HMWT_MUI.Views
             ChatWeb.FileSaveRequested += OnChatFileSaveRequested;
             ChatWeb.FileOpenRequested += OnChatFileOpenRequested;
 
+            // Прогресс скачивания файла показываем прямо на его карточке
+            _session.ChatFileProgress += OnChatFileProgress;
+
             // Клик по гифке отправляет сразу — без кнопки «Отправить»
             gifPanel.GifClicked += path =>
             {
                 gifPopup.IsOpen = false;
                 SendChatGif(path);
+            };
+
+            stickerPanel.StickerClicked += path =>
+            {
+                stickerPopup.IsOpen = false;
+                SendChatSticker(path);
             };
             ChatWeb.Ready += () =>
             {
@@ -1934,6 +1943,21 @@ namespace HMWT_MUI.Views
         }
 
         /// <summary>
+        /// Пришла очередная часть файла: обновляем полосу на карточке в чате.
+        /// </summary>
+        private void OnChatFileProgress(string fileId, int percent)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnChatFileProgress(fileId, percent)));
+                return;
+            }
+
+            try { ChatWeb?.UpdateFileProgress(fileId, percent); }
+            catch (Exception ex) { Debug.WriteLine($"[Отряд] прогресс файла: {ex.Message}"); }
+        }
+
+        /// <summary>
         /// «Сохранить…» на карточке файла: сначала предупреждение с размером,
         /// потом запрос файла у хоста и запись на диск. Файл не скачивается
         /// сам — только после подтверждения.
@@ -2060,6 +2084,58 @@ namespace HMWT_MUI.Views
             return bytes + " Б";
         }
 
+        /// <summary>Скрепка: открывает меню «гифка / картинка / файл».</summary>
+        private void BtnAttach_Click(object sender, RoutedEventArgs e)
+        {
+            if (btnAttach.ContextMenu == null) return;
+
+            btnAttach.ContextMenu.PlacementTarget = btnAttach;
+            btnAttach.ContextMenu.IsOpen = true;
+        }
+
+        /// <summary>Кнопка стикеров: панель паков над кнопкой.</summary>
+        private void BtnChatStickers_Click(object sender, RoutedEventArgs e)
+        {
+            stickerPanel.Reload();
+            stickerPopup.IsOpen = !stickerPopup.IsOpen;
+        }
+
+        /// <summary>
+        /// Отправляет стикер в чат. В ленте он рисуется маленьким — поэтому
+        /// и флаг Sticker в сообщении, а не обычная картинка во всю ширину.
+        /// </summary>
+        private void SendChatSticker(string path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+                var bytes = File.ReadAllBytes(path);
+                if (bytes.Length == 0) return;
+
+                if (bytes.Length > NetLimits.ChatImageMaxBytes)
+                {
+                    ShowWindowToast("Стикер слишком большой — уменьшите файл.");
+                    return;
+                }
+
+                string ext = System.IO.Path.GetExtension(path);
+                string caption = (txtChatInput.Text ?? "").Trim();
+
+                if (!_session.PublishChatImage(caption, bytes, ext, System.IO.Path.GetFileName(path), sticker: true))
+                {
+                    ShowWindowToast("Не удалось отправить стикер.");
+                    return;
+                }
+
+                txtChatInput.Clear();
+            }
+            catch (Exception ex)
+            {
+                ShowWindowToast("Не удалось отправить стикер: " + ex.Message);
+            }
+        }
+
         /// <summary>Иконка приложения как стикер: рисуем SVG в PNG и отправляем картинкой.</summary>
         private void BtnChatIcon_Click(object sender, RoutedEventArgs e)
         {
@@ -2090,13 +2166,22 @@ namespace HMWT_MUI.Views
             ShowWindowToast("Иконка отправлена.");
         }
 
-        private void TxtChatInput_KeyDown(object sender, KeyEventArgs e)
+        /// <summary>
+        /// Enter отправляет сообщение, Shift+Enter вставляет перенос строки.
+        ///
+        /// Обработчик именно PreviewKeyDown: обычный KeyDown до TextBox с
+        /// AcceptsReturn не доходит — поле успевает вставить перевод строки,
+        /// и сообщение «не отправлялось» по Enter.
+        /// </summary>
+        private void TxtChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
-            {
-                SendChat();
-                e.Handled = true;
-            }
+            if (e.Key != Key.Enter) return;
+
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+                return;   // Shift+Enter — пусть TextBox вставит новую строку
+
+            SendChat();
+            e.Handled = true;
         }
 
         private void SendChat()

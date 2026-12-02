@@ -1149,7 +1149,8 @@ namespace HMWT_MUI.Net
                 ImageBase64 = image,
                 ImageExtension = extension,
                 ImageName = imageName,
-                ImageId = hasImage ? Guid.NewGuid().ToString("N") : ""
+                ImageId = hasImage ? Guid.NewGuid().ToString("N") : "",
+                Sticker = req.Sticker
             };
             AddFeed(entry);
 
@@ -1577,7 +1578,13 @@ namespace HMWT_MUI.Net
                         ImageBase64 = "",
                         ImageExtension = e.ImageExtension,
                         ImageName = e.ImageName,
-                        ImageId = e.ImageId
+                        ImageId = e.ImageId,
+                        // Файл в чате: без этих полей новый участник получал
+                        // пустую карточку и не мог скачать отправленное ранее
+                        FileId = e.FileId,
+                        FileName = e.FileName,
+                        FileSize = e.FileSize,
+                        Sticker = e.Sticker
                     }).ToList(),
                     AppVersion = NetVersions.AppVersion,
                     ProtocolVersion = NetVersions.ProtocolVersion,

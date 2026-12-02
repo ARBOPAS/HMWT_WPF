@@ -424,6 +424,7 @@ namespace HMWT_MUI.RoomUiTests
             CheckPaletteContrast();
             CheckStorageLocation();
             CheckDataPack();
+            CheckStickers();
             CheckNetworkStats();
 
             Say("");
@@ -656,6 +657,30 @@ namespace HMWT_MUI.RoomUiTests
                 var snapshot = (RoomSnapshot)snapshotMethod.Invoke(server, null);
                 Check("скрытый бросок не попал в снимок для игроков",
                     !snapshot.Feed.Any(f => f.Text == "Скрытая проверка"));
+
+                // ── Файл из чата доживает до новых участников ──
+                //
+                // В снимке ленты файловые поля раньше не копировались:
+                // подключившийся позже видел пустую карточку файла, хотя
+                // сам файл лежал у ведущего. Проверяем снимок после отправки.
+                server.AddFeed(new FeedEntry
+                {
+                    Kind = FeedKind.File,
+                    AuthorName = "Проверка",
+                    FileId = "file-check-1",
+                    FileName = "проверка.zip",
+                    FileSize = 12345
+                });
+
+                var snapshotWithFile = (RoomSnapshot)snapshotMethod.Invoke(server, null);
+                var fileEntry = snapshotWithFile.Feed.FirstOrDefault(f =>
+                    f.Kind == FeedKind.File && f.FileId == "file-check-1");
+
+                Check("файл из чата попадает в снимок новому участнику", fileEntry != null);
+                Check("у файла в снимке есть имя", fileEntry != null && fileEntry.FileName == "проверка.zip",
+                    fileEntry?.FileName ?? "нет");
+                Check("у файла в снимке есть размер", fileEntry != null && fileEntry.FileSize == 12345,
+                    (fileEntry?.FileSize ?? 0).ToString());
 
                 // Выключаем и проверяем, что обычный бросок снова уходит всем
                 session.HiddenDmRolls = false;
@@ -5003,8 +5028,57 @@ namespace HMWT_MUI.RoomUiTests
             Check("прогресс карты сериализуется", progressBack != null &&
                 progressBack.SceneId == 7 && progressBack.Percent == 40 && progressBack.Hash == "abc");
 
-            Check("протокол комнаты поднят до 25", HMWT_MUI.Net.NetVersions.ProtocolVersion == 25,
+            Check("протокол комнаты поднят до 26", HMWT_MUI.Net.NetVersions.ProtocolVersion == 26,
                 "версия " + HMWT_MUI.Net.NetVersions.ProtocolVersion);
+        }
+
+        #endregion
+
+        #region === СТИКЕРЫ ===
+
+        /// <summary>
+        /// Паки стикеров: папки в корне данных, добавление файла копией,
+        /// список и удаление. Проверяем на настоящей папке — так же, как в UI.
+        /// </summary>
+        private static void CheckStickers()
+        {
+            string pack = "Проверочный пак " + DateTime.Now.ToString("HHmmss");
+            string source = Path.Combine(Path.GetTempPath(), "sticker-check-" + Guid.NewGuid().ToString("N") + ".png");
+            try
+            {
+                // 1x1 PNG
+                byte[] png = Convert.FromBase64String(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+                File.WriteAllBytes(source, png);
+
+                string created = StickerService.CreatePack(pack);
+                Check("пак стикеров создаётся", created == pack, created ?? "нет");
+
+                string added = StickerService.AddSticker(created ?? pack, source);
+                Check("стикер копируется в пак", added != null && File.Exists(added));
+
+                var files = StickerService.GetStickers(created ?? pack);
+                Check("стикер виден в списке пака", files.Count >= 1, "файлов: " + files.Count);
+
+                Check("пак есть в списке паков",
+                    StickerService.GetPacks().Any(x => x == (created ?? pack)));
+
+                StickerService.DeleteSticker(added);
+                Check("стикер удаляется", added == null || !File.Exists(added));
+
+                StickerService.DeletePack(created ?? pack);
+                Check("пак удаляется",
+                    !StickerService.GetPacks().Any(x => x == (created ?? pack)));
+            }
+            catch (Exception ex)
+            {
+                Check("стикеры: без исключений", false, ex.Message);
+            }
+            finally
+            {
+                try { if (File.Exists(source)) File.Delete(source); } catch { }
+                try { StickerService.DeletePack(pack); } catch { }
+            }
         }
 
         #endregion
