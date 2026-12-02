@@ -1209,6 +1209,7 @@ namespace HMWT_MUI.Net
                 case ".gif":
                 case ".webp":
                 case ".bmp":
+                case ".webm":
                     return ext;
                 default:
                     return "";
@@ -2763,7 +2764,11 @@ namespace HMWT_MUI.Net
                     _feed.RemoveRange(0, _feed.Count - (NetLimits.MaxRollHistory + NetLimits.MaxChatHistory));
             }
 
-            RoomStore.AppendFeed(_roomId, entry);
+            // Запись на диск — в фоне: AppendFeed раньше блокировал поток
+            // отправки сообщения, и чат «тормозил» на каждом сообщении.
+            string roomId = _roomId;
+            _ = System.Threading.Tasks.Task.Run(() => RoomStore.AppendFeed(roomId, entry));
+
             Events?.FeedAdded?.Invoke(entry);
             return entry;
         }

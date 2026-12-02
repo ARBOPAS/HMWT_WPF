@@ -2060,6 +2060,11 @@
             </Setter>
         </Style>
 
+        <!-- Тёмные меню по умолчанию: иначе контекстное меню «Удалить стикер»
+             и другие меню выглядели системными белыми -->
+        <Style TargetType="ContextMenu" BasedOn="{StaticResource DarkMenu}"/>
+        <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuItem}"/>
+
         <Style x:Key="DarkMenuSeparator" TargetType="Separator">
             <Setter Property="Background" Value="{StaticResource B.Line}"/>
             <Setter Property="Template">

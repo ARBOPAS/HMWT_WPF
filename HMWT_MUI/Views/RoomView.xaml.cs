@@ -125,18 +125,6 @@ namespace HMWT_MUI.Views
             // Прогресс скачивания файла показываем прямо на его карточке
             _session.ChatFileProgress += OnChatFileProgress;
 
-            // Клик по гифке отправляет сразу — без кнопки «Отправить»
-            gifPanel.GifClicked += path =>
-            {
-                gifPopup.IsOpen = false;
-                SendChatGif(path);
-            };
-
-            stickerPanel.StickerClicked += path =>
-            {
-                stickerPopup.IsOpen = false;
-                SendChatSticker(path);
-            };
             ChatWeb.Ready += () =>
             {
                 ChatWeb.Width = double.NaN;
@@ -1822,6 +1810,44 @@ namespace HMWT_MUI.Views
         /// Избранные гифки: всплывающая панель у кнопки. Клик по гифке сразу
         /// отправляет её в чат и закрывает панель.
         /// </summary>
+        /// <summary>
+        /// Ставит окно над кнопкой, как всплывающее меню в Discord, и ограничивает
+        /// размеры: по ширине — до колонки игроков, по высоте — до шапки формы.
+        /// </summary>
+        private void PlaceAboveButton(Window window, FrameworkElement anchor)
+        {
+            try
+            {
+                var local = anchor.TransformToAncestor(this).Transform(new Point(0, 0));
+                var screen = anchor.PointToScreen(new Point(0, 0));
+
+                // Колонка участников занимает 300 px справа
+                double maxWidth = Math.Max(520, ActualWidth - 340);
+                double maxHeight = Math.Max(380, local.Y - 12);
+
+                window.MaxWidth = maxWidth;
+                window.MaxHeight = maxHeight;
+
+                window.MinWidth = Math.Min(window.MinWidth, maxWidth);
+                window.MinHeight = Math.Min(window.MinHeight, maxHeight);
+
+                window.Width = Math.Min(window.Width, maxWidth);
+                window.Height = Math.Min(window.Height, maxHeight);
+
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = Math.Max(0, screen.X + anchor.ActualWidth - window.Width);
+                window.Top = Math.Max(0, screen.Y - window.Height - 8);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Отряд] размещение окна: {ex.Message}");
+            }
+        }
+
+        private Windows.ChatGifWindow _gifWindow;
+        private Windows.StickerWindow _stickerWindow;
+
+        /// <summary>Гифки: отдельное окно, его можно растянуть.</summary>
         private void BtnChatGifs_Click(object sender, RoutedEventArgs e)
         {
             if (!_session.IsActive)
@@ -1830,14 +1856,19 @@ namespace HMWT_MUI.Views
                 return;
             }
 
-            if (gifPopup.IsOpen)
+            var owner = Window.GetWindow(this);
+            if (_gifWindow != null && _gifWindow.IsLoaded)
             {
-                gifPopup.IsOpen = false;
+                _gifWindow.Activate();
                 return;
             }
 
-            gifPanel.Refresh();
-            gifPopup.IsOpen = true;
+            _gifWindow = new Windows.ChatGifWindow { Owner = owner };
+            if (sender is FrameworkElement gifAnchor) PlaceAboveButton(_gifWindow, gifAnchor);
+            if (_gifWindow.ShowDialog() == true && !string.IsNullOrWhiteSpace(_gifWindow.SelectedPath))
+                SendChatGif(_gifWindow.SelectedPath);
+
+            _gifWindow = null;
         }
 
         /// <summary>Отправка гифки из панели избранного.</summary>
@@ -1895,9 +1926,10 @@ namespace HMWT_MUI.Views
             {
                 Title = "Файлы в чат",
                 Multiselect = true,
-                Filter = "Документы|*.doc;*.docx;*.xls;*.xlsx;*.pdf;*.txt;*.md;*.csv;*.zip;*.rar;*.7z" +
+                Filter = "Все файлы (*.*)|*.*" +
+                         "|Документы|*.doc;*.docx;*.xls;*.xlsx;*.pdf;*.txt;*.md;*.csv;*.ofd" +
                          "|Картинки|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp" +
-                         "|Все файлы (*.*)|*.*"
+                         "|Архивы|*.zip;*.rar;*.7z"
             };
             if (dialog.ShowDialog() != true) return;
 
@@ -2084,20 +2116,27 @@ namespace HMWT_MUI.Views
             return bytes + " Б";
         }
 
-        /// <summary>Скрепка: открывает меню «гифка / картинка / файл».</summary>
-        private void BtnAttach_Click(object sender, RoutedEventArgs e)
-        {
-            if (btnAttach.ContextMenu == null) return;
-
-            btnAttach.ContextMenu.PlacementTarget = btnAttach;
-            btnAttach.ContextMenu.IsOpen = true;
-        }
-
         /// <summary>Кнопка стикеров: панель паков над кнопкой.</summary>
+        /// <summary>Стикеры: отдельное окно с паками, растягивается мышью.</summary>
         private void BtnChatStickers_Click(object sender, RoutedEventArgs e)
         {
-            stickerPanel.Reload();
-            stickerPopup.IsOpen = !stickerPopup.IsOpen;
+            if (!_session.IsActive)
+            {
+                ShowWindowToast("Сначала подключитесь к отряду.");
+                return;
+            }
+
+            if (_stickerWindow != null && _stickerWindow.IsLoaded)
+            {
+                _stickerWindow.Activate();
+                return;
+            }
+
+            _stickerWindow = new Windows.StickerWindow { Owner = Window.GetWindow(this) };
+            if (sender is FrameworkElement stickerAnchor) PlaceAboveButton(_stickerWindow, stickerAnchor);
+            _stickerWindow.StickerClicked += path => SendChatSticker(path);
+            _stickerWindow.Closed += (s, ev) => _stickerWindow = null;
+            _stickerWindow.Show();
         }
 
         /// <summary>
@@ -2146,6 +2185,8 @@ namespace HMWT_MUI.Views
             }
 
             var window = new Windows.IconPickerWindow { Owner = Window.GetWindow(this) };
+            if (sender is FrameworkElement iconAnchor) PlaceAboveButton(window, iconAnchor);
+
             if (window.ShowDialog() != true || string.IsNullOrEmpty(window.SelectedKind)) return;
 
             byte[] bytes = Windows.IconPickerWindow.RenderIcon(window.SelectedKind);

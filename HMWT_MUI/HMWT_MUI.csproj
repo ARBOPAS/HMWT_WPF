@@ -239,6 +239,12 @@
     <Compile Include="Controls\ChatGifPanel.xaml.cs">
       <DependentUpon>ChatGifPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\StickerWindow.xaml.cs">
+      <DependentUpon>StickerWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\StickerFilePicker.xaml.cs">
+      <DependentUpon>StickerFilePicker.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\StickerPanel.xaml.cs">
       <DependentUpon>StickerPanel.xaml</DependentUpon>
     </Compile>
@@ -495,6 +501,14 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\ChatWebView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\StickerWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\StickerFilePicker.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

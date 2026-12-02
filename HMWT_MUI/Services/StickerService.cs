@@ -13,7 +13,7 @@ namespace HMWT_MUI.Services
     /// </summary>
     public static class StickerService
     {
-        private static readonly string[] Allowed = { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp" };
+        private static readonly string[] Allowed = { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".webm" };
 
         public const string DefaultPackName = "Мои стикеры";
 
@@ -133,6 +133,149 @@ namespace HMWT_MUI.Services
                 return null;
             }
         }
+
+        /// <summary>
+        /// Импорт папки со стикерами. Если внутри есть подпапки с картинками —
+        /// каждая становится отдельным паком (удобно перенести сразу коллекцию).
+        /// </summary>
+        public static int ImportFolder(string folderPath)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) return 0;
+
+                var subdirs = Directory.GetDirectories(folderPath)
+                    .Where(d => Directory.GetFiles(d).Any(IsAllowed))
+                    .ToList();
+
+                int packs = 0;
+                if (subdirs.Count > 0)
+                {
+                    foreach (string dir in subdirs)
+                        if (ImportPackFolder(dir) != null) packs++;
+                }
+                else if (ImportPackFolder(folderPath) != null)
+                {
+                    packs = 1;
+                }
+
+                return packs;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Stickers] импорт папки: {ex.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>Импорт zip-архива с паком (или набором паков).</summary>
+        public static int ImportZip(string zipPath)
+        {
+            string temp = null;
+            try
+            {
+                if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath)) return 0;
+
+                temp = Path.Combine(Path.GetTempPath(), "hmwt-stickers-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(temp);
+
+                System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, temp);
+
+                // Имя архива как имя пака (если внутри нет подпапок)
+                var dirs = Directory.GetDirectories(temp);
+                int packs = 0;
+
+                if (dirs.Length == 0)
+                {
+                    string name = UniquePackName(
+                        Path.GetFileNameWithoutExtension(zipPath) ?? DefaultPackName);
+                    Directory.CreateDirectory(Path.Combine(Root, name));
+                    foreach (string file in Directory.GetFiles(temp))
+                        if (IsAllowed(file)) CopyAsSticker(Path.Combine(Root, name), file);
+                    packs = 1;
+                }
+                else
+                {
+                    packs = ImportFolder(temp);
+                }
+
+                return packs;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Stickers] импорт zip: {ex.Message}");
+                return 0;
+            }
+            finally
+            {
+                try { if (temp != null && Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        /// <summary>Экспорт пака в zip: стикеры с оригинальными расширениями.</summary>
+        public static bool ExportPack(string pack, string zipPath)
+        {
+            try
+            {
+                string dir = Path.Combine(Root, Sanitize(pack));
+                if (!Directory.Exists(dir)) return false;
+
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+                System.IO.Compression.ZipFile.CreateFromDirectory(dir, zipPath,
+                    System.IO.Compression.CompressionLevel.Optimal, false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Stickers] экспорт: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static string ImportPackFolder(string dir)
+        {
+            var files = Directory.GetFiles(dir).Where(IsAllowed).ToList();
+            if (files.Count == 0) return null;
+
+            string name = UniquePackName(Path.GetFileName(dir));
+            string target = Path.Combine(Root, name);
+            Directory.CreateDirectory(target);
+
+            foreach (string file in files) CopyAsSticker(target, file);
+            return name;
+        }
+
+        private static string CopyAsSticker(string dir, string source)
+        {
+            string ext = Path.GetExtension(source).ToLowerInvariant();
+            string hash;
+            using (var sha = System.Security.Cryptography.SHA1.Create())
+            using (var stream = File.OpenRead(source))
+                hash = BitConverter.ToString(sha.ComputeHash(stream))
+                    .Replace("-", "").Substring(0, 12).ToLowerInvariant();
+
+            string target = Path.Combine(dir, hash + ext);
+            if (!File.Exists(target)) File.Copy(source, target);
+            return target;
+        }
+
+        private static string UniquePackName(string baseName)
+        {
+            string name = Sanitize(baseName);
+            if (string.IsNullOrWhiteSpace(name)) name = DefaultPackName;
+
+            string candidate = name;
+            int index = 2;
+            while (Directory.Exists(Path.Combine(Root, candidate)))
+            {
+                candidate = name + " (" + index + ")";
+                index++;
+            }
+            return candidate;
+        }
+
+        private static bool IsAllowed(string path) =>
+            Allowed.Contains(Path.GetExtension(path).ToLowerInvariant());
 
         public static void DeleteSticker(string path)
         {

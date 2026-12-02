@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   Проверка сетевого слоя комнаты на реальном TCP-обмене.
 
@@ -21,13 +21,15 @@
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>latest</LangVersion>
     <OutputPath>bin\</OutputPath>
-    <PlatformTarget>AnyCPU</PlatformTarget>
+    <PlatformTarget>x64</PlatformTarget>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Net.Http" />
     <Reference Include="System" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Core" />
     <Reference Include="System.Security" />
     <Reference Include="System.Text.Json">
@@ -88,28 +90,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Программа проверок использует публичный API приложения,
+         поэтому ссылаемся на сам проект, а не дублируем исходники.
+         Раньше здесь были ссылки на файлы, и они расходились с кодом:
+         новый AppPaths/DataPackService не подключался, и сборка падала. -->
     <Compile Include="Program.cs" />
-    <!-- Исходники сетевого слоя: те же файлы, что и в приложении -->
-    <Compile Include="..\HMWT_MUI\Net\NetVersions.cs"><Link>Net\NetVersions.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\NetMessages.cs"><Link>Net\NetMessages.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\NetFraming.cs"><Link>Net\NetFraming.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\RoomKey.cs"><Link>Net\RoomKey.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\RoomStore.cs"><Link>Net\RoomStore.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\RoomServer.cs"><Link>Net\RoomServer.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\RoomClient.cs"><Link>Net\RoomClient.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\NetworkHelper.cs"><Link>Net\NetworkHelper.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\RoomSession.cs"><Link>Net\RoomSession.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Net\PhotoTransferService.cs"><Link>Net\PhotoTransferService.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Helpers\PhotoHelper.cs"><Link>Helpers\PhotoHelper.cs</Link></Compile>
-    <!-- PhotoHelper сбрасывает кэш кадров при замене файла, а он живёт в GifAnimator -->
-    <Compile Include="..\HMWT_MUI\Services\GifAnimator.cs"><Link>Services\GifAnimator.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Services\GifDecoder.cs"><Link>Services\GifDecoder.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Services\GifQualityService.cs"><Link>Services\GifQualityService.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Helpers\DatabaseHelper.cs"><Link>Helpers\DatabaseHelper.cs</Link></Compile>
-    <!-- DatabaseHelper создаёт таблицы предысторий, а они живут в BackgroundService -->
-    <Compile Include="..\HMWT_MUI\Services\BackgroundService.cs"><Link>Services\BackgroundService.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Services\SkillCatalog.cs"><Link>Services\SkillCatalog.cs</Link></Compile>
-    <Compile Include="..\HMWT_MUI\Services\AbilityService.cs"><Link>Services\AbilityService.cs</Link></Compile>
+    <ProjectReference Include="..\HMWT_MUI\HMWT_MUI.csproj">
+      <Project>{facf337f-ce3d-4b57-b5f4-d8e45231762f}</Project>
+      <Name>HMWT_MUI</Name>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -117,7 +117,7 @@ namespace HMWT_MUI.Controls
                 _core.Settings.IsZoomControlEnabled = false;
                 _core.Settings.IsSwipeNavigationEnabled = false;
 
-                Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x0B, 0x0D, 0x16);
+                Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x14, 0x12, 0x1A);
                 _core.WebMessageReceived += OnWebMessage;
                 _core.NavigationCompleted += (s, ev) =>
                 {
@@ -287,36 +287,38 @@ namespace HMWT_MUI.Controls
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; background: #0B0D16; }
-  body { font-family: 'Segoe UI', sans-serif; color: #E6EAF5; font-size: 13px; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #14121A; }
+  body { font-family: 'Segoe UI', sans-serif; color: #EDE6D6; font-size: 13px; }
   #feed { padding: 6px 8px 22px 8px; display: flex; flex-direction: column; gap: 7px; }
   #bottom { height: 2px; }
-  .row { border: 1px solid #2B3352; background: #151B2E; border-radius: 8px; padding: 8px 10px; }
-  .row.me { border-color: #2A6A74; }
-  .head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #8B95B4; margin-bottom: 3px; }
-  .author { color: #5FD4DD; font-weight: 600; }
+  .row { border: 1px solid #3E3548; background: #1C1924; border-radius: 8px; padding: 8px 10px; }
+  .row.me { border-color: #D9A94E; }
+  .head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #9C94A8; margin-bottom: 3px; }
+  .author { color: #D9A94E; font-weight: 600; }
   .text { white-space: pre-wrap; word-break: break-word; line-height: 1.35; }
-  .roll { border-color: #6B5A2E; }
-  .roll .total { color: #E8C07F; font-weight: 700; font-size: 16px; }
-  .roll .meta { color: #C7B27A; font-size: 11px; margin-top: 2px; }
-  .system { border-style: dashed; color: #8B95B4; text-align: center; padding: 6px 10px; }
+  .roll { border-color: #7C5B24; }
+  .roll .total { color: #D9A94E; font-weight: 700; font-size: 16px; }
+  .roll .meta { color: #C9A06E; font-size: 11px; margin-top: 2px; }
+  .system { border-style: dashed; color: #9C94A8; text-align: center; padding: 6px 10px; }
   .image { display: block; margin-top: 7px; max-width: 100%; max-height: 360px; border-radius: 6px; }
-.image.sticker { max-width: 148px; max-height: 148px; margin-top: 6px; }
-  .missing { color: #E06A63; font-size: 11px; margin-top: 6px; }
-  .file-card { margin-top: 7px; border: 1px solid #2B3352; border-radius: 8px; padding: 8px 10px; background: #10162A; }
-  .file-name { color: #ECE4D0; font-weight: 600; word-break: break-all; }
-  .file-meta { color: #8B95B4; font-size: 11px; margin-top: 3px; }
-  .file-progress { margin-top: 7px; height: 4px; border-radius: 2px; background: #1B2440; overflow: hidden; display: none; }
+.image.sticker { max-width: 250px; max-height: 250px; margin-top: 6px; }
+video.image { display: block; margin-top: 7px; max-width: 360px; max-height: 360px; border-radius: 6px; }
+video.image.sticker { max-width: 250px; max-height: 250px; margin-top: 6px; }
+  .missing { color: #D06A5E; font-size: 11px; margin-top: 6px; }
+  .file-card { margin-top: 7px; border: 1px solid #3E3548; border-radius: 8px; padding: 8px 10px; background: #221E2C; }
+  .file-name { color: #EDE6D6; font-weight: 600; word-break: break-all; }
+  .file-meta { color: #9C94A8; font-size: 11px; margin-top: 3px; }
+  .file-progress { margin-top: 7px; height: 4px; border-radius: 2px; background: #3E3548; overflow: hidden; display: none; }
 .file-progress-fill { height: 100%; width: 0; background: #D9A94E; transition: width 0.2s ease; }
-.file-progress-label { margin-top: 3px; color: #8B95B4; font-size: 10.5px; display: none; }
-.file-save { margin-top: 7px; cursor: pointer; border: 1px solid #2A6A74; background: #151B2E;
-               color: #5FD4DD; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
-  .file-save:hover { background: #1B2440; }
+.file-progress-label { margin-top: 3px; color: #9C94A8; font-size: 10.5px; display: none; }
+.file-save { margin-top: 7px; cursor: pointer; border: 1px solid #7C5B24; background: #282334;
+               color: #D9A94E; border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  .file-save:hover { background: #2E2838; }
   .file-actions { margin-top: 6px; display: flex; gap: 12px; }
-  .file-link { cursor: pointer; border: none; background: transparent; color: #8B95B4;
+  .file-link { cursor: pointer; border: none; background: transparent; color: #9C94A8;
                padding: 0; font-size: 11.5px; text-decoration: underline; }
-  .file-link:hover { color: #5FD4DD; }
-  .empty { color: #8B95B4; text-align: center; padding: 14px 8px; }
+  .file-link:hover { color: #D9A94E; }
+  .empty { color: #9C94A8; text-align: center; padding: 14px 8px; }
 </style></head>
 <body><div id=""feed""></div><div id=""bottom""></div>
 <script>
@@ -478,9 +480,25 @@ function humanSize(bytes) {
   return bytes + ' Б';
 }
 function makeImage(base64, ext, name, sticker) {
+  const e2 = (ext || '.png').replace('.', '').toLowerCase();
+
+  // Видео-стикеры (Telegram экспортирует webm): рисует WebView, не C#
+  if (e2 === 'webm' || e2 === 'mp4') {
+    const video = document.createElement('video');
+    video.className = sticker ? 'image sticker' : 'image';
+    video.src = 'data:video/' + e2 + ';base64,' + base64;
+    video.autoplay = true;
+    video.loop = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.title = name || 'видео-стикер';
+    video.addEventListener('loadeddata', () => scrollToBottom());
+    return video;
+  }
+
   const img = document.createElement('img');
   img.className = sticker ? 'image sticker' : 'image';
-  const e2 = (ext || '.png').replace('.', '');
   img.src = 'data:image/' + (e2 === 'jpg' ? 'jpeg' : e2) + ';base64,' + base64;
   img.alt = name || 'картинка';
   img.addEventListener('load', () => scrollToBottom());

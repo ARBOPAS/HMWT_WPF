@@ -1,35 +1,42 @@
+using HMWT_MUI.Helpers;
 using HMWT_MUI.Services;
+using Microsoft.Web.WebView2.Core;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace HMWT_MUI.Controls
 {
     /// <summary>
-    /// Панель стикеров: пак (группа) сверху, сетка картинок снизу.
-    /// Клик по стикеру отправляет его в чат, правый клик — удалить.
-    /// Пак можно создать, удалить и наполнить своими файлами.
+    /// Стикеры: паки-папки, сетку рисует WebView2 — так видны и играются
+    /// webp и webm, которые Telegram отдаёт при экспорте. Нативно кадры
+    /// не декодируем: это дорого и не умеет webp/webm без кодека.
     /// </summary>
     public partial class StickerPanel : UserControl
     {
         /// <summary>Выбран стикер: путь к файлу.</summary>
         public event Action<string> StickerClicked;
 
+        private bool _webReady;
+        private bool _initStarted;
         private bool _ready;
 
         public StickerPanel()
         {
             InitializeComponent();
-            Loaded += (_, __) => Reload();
+            Loaded += async (_, __) =>
+            {
+                await InitWebAsync();
+                Reload();
+            };
         }
 
-        /// <summary>Перечитывает паки и стикеры (после открытия окна/добавления).</summary>
+        /// <summary>Перечитывает паки и стикеры.</summary>
         public void Reload()
         {
             try
@@ -49,7 +56,7 @@ namespace HMWT_MUI.Controls
                 else if (cbPack.Items.Count > 0)
                     cbPack.SelectedIndex = 0;
 
-                RenderStickers();
+                PushPacks();
             }
             catch (Exception ex)
             {
@@ -57,93 +64,322 @@ namespace HMWT_MUI.Controls
             }
         }
 
+        /// <summary>Короткое сообщение под сеткой: что импортировалось/добавилось.</summary>
+        private void SetStatus(string text)
+        {
+            txtStatus.Text = text ?? "";
+            txtStatus.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private string CurrentPack => cbPack.SelectedItem as string;
 
         private void CbPack_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_ready) return;
-            RenderStickers();
+            SelectPack();
         }
 
-        private void RenderStickers()
+        #region === WEBVIEW ===
+
+        private async System.Threading.Tasks.Task InitWebAsync()
         {
-            spStickers.Children.Clear();
-
-            var files = StickerService.GetStickers(CurrentPack);
-            txtEmpty.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            foreach (string file in files)
-                spStickers.Children.Add(BuildTile(file));
-        }
-
-        private Border BuildTile(string path)
-        {
-            var image = new Image
-            {
-                Stretch = Stretch.Uniform,
-                Width = 64,
-                Height = 64
-            };
+            if (_initStarted || _webReady) return;
+            _initStarted = true;
 
             try
             {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.DecodePixelWidth = 128;
-                bitmap.UriSource = new Uri(path);
-                bitmap.EndInit();
-                bitmap.Freeze();
-                image.Source = bitmap;
+                var environment = await WebView2Host.GetEnvironmentAsync();
+                await Web.EnsureCoreWebView2Async(environment);
+
+                if (Web.CoreWebView2 == null) throw new InvalidOperationException("WebView2 не создан");
+
+                // Файлы отдаём браузеру напрямую по виртуальному хосту:
+                // не читаем каждый стикер в C# и не гоняем base64.
+                Web.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    "hmwt.stickers", StickerService.Root,
+                    CoreWebView2HostResourceAccessKind.Allow);
+
+                Web.CoreWebView2.WebMessageReceived += OnWebMessage;
+                Web.CoreWebView2.NavigateToString(Html());
+
+                Web.Visibility = Visibility.Visible;
+                txtFallback.Visibility = Visibility.Collapsed;
+                _webReady = true;
+
+                // Панель уже могла выбрать пак до готовности движка
+                PushPacks();
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[Stickers] превью: {ex.Message}");
+                Debug.WriteLine($"[Stickers] WebView2: {ex}");
+                txtFallback.Text = "Стикеры не показать: нужен компонент WebView2";
             }
-
-            var tile = new Border
-            {
-                Width = 74,
-                Height = 74,
-                Margin = new Thickness(3),
-                CornerRadius = new CornerRadius(8),
-                Background = BrushRes("B.PanelHi", Color.FromRgb(0x28, 0x23, 0x34)),
-                BorderBrush = BrushRes("B.Line", Color.FromRgb(0x3E, 0x35, 0x48)),
-                BorderThickness = new Thickness(1),
-                Cursor = Cursors.Hand,
-                ToolTip = Path.GetFileName(path),
-                Child = image
-            };
-
-            tile.MouseLeftButtonUp += (s, e) =>
-            {
-                e.Handled = true;
-                StickerClicked?.Invoke(path);
-            };
-
-            tile.ContextMenu = new ContextMenu();
-            var delete = new MenuItem { Header = "Удалить стикер" };
-            delete.Click += (s, e) =>
-            {
-                StickerService.DeleteSticker(path);
-                RenderStickers();
-            };
-            tile.ContextMenu.Items.Add(delete);
-
-            return tile;
         }
+
+        private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+
+        /// <summary>
+        /// Отправляет в WebView ВСЕ паки сразу. Дальше переключение пака —
+        /// только показ уже построенной сетки: без перезагрузки картинок
+        /// и без мерцания.
+        /// </summary>
+        private void PushPacks()
+        {
+            if (!_webReady || Web.CoreWebView2 == null) return;
+
+            try
+            {
+                string root = Path.GetFullPath(StickerService.Root)
+                    .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+                var packs = new List<object>();
+
+                foreach (string pack in StickerService.GetPacks())
+                {
+                    var items = new List<object>();
+
+                    foreach (string file in StickerService.GetStickers(pack))
+                    {
+                        try
+                        {
+                            string ext = Path.GetExtension(file).ToLowerInvariant();
+                            string full = Path.GetFullPath(file);
+                            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+
+                            string relative = full.Substring(root.Length)
+                                .Replace(Path.DirectorySeparatorChar, '/');
+
+                            string url = "https://hmwt.stickers/" + string.Join("/",
+                                relative.Split('/').Select(Uri.EscapeDataString));
+
+                            items.Add(new
+                            {
+                                path = file,
+                                name = Path.GetFileName(file),
+                                url,
+                                video = ext == ".webm"
+                            });
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[Stickers] путь {file}: {ex.Message}");
+                        }
+                    }
+
+                    packs.Add(new { name = pack, items });
+                }
+
+                string json = JsonSerializer.Serialize(new
+                {
+                    type = "packs",
+                    packs,
+                    select = CurrentPack ?? ""
+                }, JsonOptions);
+
+                Web.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Stickers] отрисовка: {ex.Message}");
+            }
+        }
+
+        /// <summary>Показать выбранный пак без пересылки данных.</summary>
+        private void SelectPack()
+        {
+            if (!_webReady || Web.CoreWebView2 == null) return;
+
+            try
+            {
+                string json = JsonSerializer.Serialize(new { type = "select", name = CurrentPack ?? "" }, JsonOptions);
+                Web.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Stickers] выбор пака: {ex.Message}");
+            }
+        }
+
+        private void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+                var root = doc.RootElement;
+
+                string type = root.TryGetProperty("type", out var t) ? t.GetString() : "";
+                if (string.IsNullOrEmpty(type)) return;
+
+                if (type == "ready")
+                {
+                    PushPacks();
+                    return;
+                }
+
+                if (!root.TryGetProperty("path", out var p)) return;
+                string path = p.GetString();
+                if (string.IsNullOrWhiteSpace(path)) return;
+
+                if (type == "open")
+                {
+                    StickerClicked?.Invoke(path);
+                }
+                else if (type == "delete")
+                {
+                    StickerService.DeleteSticker(path);
+                    PushPacks();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Stickers] сообщение из WebView: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// HTML сетки. Внутри свои тёмные подсказки и контекстное меню —
+        /// системное белое меню здесь не появляется.
+        /// </summary>
+        private static string Html() => @"<!DOCTYPE html><html><head><meta charset=""utf-8"">
+<style>
+  html,body { margin:0; padding:0; background:#221E2C; height:100%; font-family:'Segoe UI',sans-serif; }
+  #grid { padding:8px; }
+  .pack { display:none; flex-wrap:wrap; align-content:flex-start; gap:8px; }
+  .pack.active { display:flex; }
+  .tile { width:150px; height:150px; background:#1C1924; border:1px solid #3E3548; border-radius:10px;
+          display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative; cursor:pointer; }
+  .tile:hover { border-color:#D9A94E; }
+  .tile img, .tile video { max-width:100%; max-height:100%; object-fit:contain; pointer-events:none; }
+  .empty { color:#9C94A8; font-size:13px; font-style:italic; padding:18px; }
+  #menu { position:fixed; display:none; background:#1C1924; border:1px solid #D9A94E; border-radius:8px;
+          padding:4px; z-index:10; box-shadow:0 8px 22px rgba(0,0,0,.55); }
+  #menu div { padding:6px 14px; color:#EDE6D6; font-size:12px; cursor:pointer; border-radius:5px; }
+  #menu div:hover { background:#282334; color:#D9A94E; }
+</style></head><body>
+<div id=""grid""></div>
+<div id=""menu""><div id=""del"">Удалить стикер</div></div>
+<script>
+let current = null;
+let selectName = '';
+const byName = new Map();
+const grid = document.getElementById('grid');
+const menu = document.getElementById('menu');
+
+window.chrome.webview.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m) return;
+
+  if (m.type === 'packs') {
+    build(m.packs || [], m.select || '');
+  } else if (m.type === 'select') {
+    show(m.name || '');
+  }
+});
+
+function build(packs, select) {
+  grid.innerHTML = '';
+  byName.clear();
+
+  for (const p of packs) {
+    const box = document.createElement('div');
+    box.className = 'pack';
+    box.dataset.name = p.name;
+
+    if (!p.items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'В паке пока нет стикеров';
+      box.appendChild(empty);
+    }
+
+    for (const it of p.items) {
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.title = it.name || '';
+      tile.dataset.path = it.path;
+
+      if (it.video) {
+        const v = document.createElement('video');
+        v.src = it.url; v.autoplay = true; v.loop = true; v.muted = true;
+        v.setAttribute('playsinline', '');
+        tile.appendChild(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = it.url;
+        tile.appendChild(img);
+      }
+
+      tile.addEventListener('click', () => {
+        hideMenu();
+        window.chrome.webview.postMessage({ type: 'open', path: it.path });
+      });
+
+      tile.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        current = it.path;
+        menu.style.display = 'block';
+        menu.style.left = Math.min(ev.clientX, window.innerWidth - 170) + 'px';
+        menu.style.top = Math.min(ev.clientY, window.innerHeight - 44) + 'px';
+      });
+
+      box.appendChild(tile);
+    }
+
+    byName.set(p.name, box);
+    grid.appendChild(box);
+  }
+
+  selectName = select;
+  show(select);
+}
+
+function show(name) {
+  hideMenu();
+  selectName = name;
+
+  let shown = false;
+  for (const [key, box] of byName) {
+    const active = key === name;
+    box.classList.toggle('active', active);
+    if (active) shown = true;
+  }
+
+  if (!shown && byName.size) {
+    const first = byName.values().next().value;
+    first.classList.add('active');
+  }
+}
+
+function hideMenu() { menu.style.display = 'none'; }
+document.addEventListener('click', hideMenu);
+document.getElementById('del').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!current) return;
+  window.chrome.webview.postMessage({ type: 'delete', path: current });
+  hideMenu();
+});
+
+window.chrome.webview.postMessage({ type: 'ready' });
+</script></body></html>";
+
+        #endregion
+
+        #region === КНОПКИ ===
 
         private void BtnNewPack_Click(object sender, RoutedEventArgs e)
         {
-            string name = AskName("Новый пак стикеров", "Название пака:", "");
+            string name = Windows.NotePromptWindow.AskText(
+                Window.GetWindow(this), "Новый пак стикеров", "Название пака:", "", "Создать");
             if (string.IsNullOrWhiteSpace(name)) return;
 
             string created = StickerService.CreatePack(name);
             if (created == null)
             {
-                MessageBox.Show(Window.GetWindow(this),
-                    "Пак с таким названием уже есть или имя пустое.",
-                    "Стикеры", MessageBoxButton.OK, MessageBoxImage.Information);
+                Windows.MessageDialog.Info(Window.GetWindow(this),
+                    "Пак с таким названием уже есть или имя пустое.", "Стикеры");
                 return;
             }
 
@@ -156,9 +392,10 @@ namespace HMWT_MUI.Controls
             string pack = CurrentPack;
             if (string.IsNullOrWhiteSpace(pack)) return;
 
-            if (MessageBox.Show(Window.GetWindow(this),
-                    $"Удалить пак «{pack}» вместе со стикерами?",
-                    "Стикеры", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            if (!Windows.NotePromptWindow.Confirm(Window.GetWindow(this),
+                    "Удалить пак?",
+                    $"Пак «{pack}» и все его стикеры будут удалены.",
+                    "Удалить", true))
                 return;
 
             StickerService.DeletePack(pack);
@@ -174,7 +411,7 @@ namespace HMWT_MUI.Controls
             {
                 Title = "Добавить стикеры в пак",
                 Multiselect = true,
-                Filter = "Картинки (*.png;*.jpg;*.jpeg;*.gif;*.webp)|*.png;*.jpg;*.jpeg;*.gif;*.webp|Все файлы (*.*)|*.*"
+                Filter = "Стикеры (*.png;*.jpg;*.jpeg;*.gif;*.webp;*.webm)|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.webm|Все файлы (*.*)|*.*"
             };
 
             if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
@@ -183,62 +420,113 @@ namespace HMWT_MUI.Controls
             foreach (string file in dialog.FileNames)
                 if (StickerService.AddSticker(pack, file) != null) added++;
 
-            if (added > 0) RenderStickers();
+            if (added > 0)
+            {
+                PushPacks();
+                SetStatus($"Добавлено стикеров: {added}.");
+            }
         }
 
-        /// <summary>Простое окно ввода имени пака.</summary>
-        private static string AskName(string title, string label, string initial)
+        private async void BtnImport_Click(object sender, RoutedEventArgs e)
         {
-            var window = new Window
+            var dialog = new System.Windows.Forms.FolderBrowserDialog
             {
-                Title = title,
-                Width = 380,
-                Height = 170,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ResizeMode = ResizeMode.NoResize,
-                WindowStyle = WindowStyle.ToolWindow
+                Description = "Папка со стикерами (внутри могут быть папки-паки)"
             };
 
-            var root = new Grid { Margin = new Thickness(16) };
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
 
-            var caption = new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 6) };
-            Grid.SetRow(caption, 0);
-            root.Children.Add(caption);
+            string folder = dialog.SelectedPath;
 
-            var box = new TextBox { Text = initial ?? "", Style = (Style)Application.Current.FindResource("TextField") };
-            Grid.SetRow(box, 1);
-            root.Children.Add(box);
+            // Копирование сотен файлов — в фоне: иначе окно «зависает»
+            SetStatus("Импортируем папку…");
+            SetButtonsEnabled(false);
 
-            var buttons = new StackPanel
+            try
             {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 14, 0, 0)
-            };
-            var ok = new Button { Content = "Создать", MinWidth = 100, Height = 30 };
-            ok.SetResourceReference(StyleProperty, "ActionBtn");
-            ok.Click += (s, e) => { window.DialogResult = true; window.Close(); };
-            var cancel = new Button { Content = "Отмена", MinWidth = 90, Height = 30, Margin = new Thickness(8, 0, 0, 0) };
-            cancel.SetResourceReference(StyleProperty, "GhostBtn");
-            cancel.Click += (s, e) => { window.DialogResult = false; window.Close(); };
-            buttons.Children.Add(ok);
-            buttons.Children.Add(cancel);
-            Grid.SetRow(buttons, 2);
-            root.Children.Add(buttons);
-
-            window.Content = root;
-            window.Loaded += (_, __) => { box.Focus(); box.SelectAll(); };
-
-            return window.ShowDialog() == true ? box.Text.Trim() : "";
+                int packs = await System.Threading.Tasks.Task.Run(() => StickerService.ImportFolder(folder));
+                Reload();
+                SetStatus(packs > 0
+                    ? $"Импортировано паков: {packs}."
+                    : "В папке не нашлось картинок (PNG, JPG, GIF, WebP, WebM).");
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Импорт не удался: " + ex.Message);
+            }
+            finally
+            {
+                SetButtonsEnabled(true);
+            }
         }
 
-        private static Brush BrushRes(string key, Color fallback)
+        private async void BtnImportZip_Click(object sender, RoutedEventArgs e)
         {
-            try { return (Brush)Application.Current.FindResource(key); }
-            catch { return new SolidColorBrush(fallback); }
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Импорт стикеров из ZIP",
+                Filter = "Архив (*.zip)|*.zip|Все файлы (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            string zip = dialog.FileName;
+
+            SetStatus("Импортируем архив…");
+            SetButtonsEnabled(false);
+
+            try
+            {
+                int packs = await System.Threading.Tasks.Task.Run(() => StickerService.ImportZip(zip));
+                Reload();
+                SetStatus(packs > 0
+                    ? $"Импортировано паков: {packs}."
+                    : "В архиве не нашлось картинок (PNG, JPG, GIF, WebP, WebM).");
+            }
+            catch (Exception ex)
+            {
+                SetStatus("Импорт не удался: " + ex.Message);
+            }
+            finally
+            {
+                SetButtonsEnabled(true);
+            }
         }
+
+        private void SetButtonsEnabled(bool enabled)
+        {
+            btnAddSticker.IsEnabled = enabled;
+            btnImport.IsEnabled = enabled;
+            btnImportZip.IsEnabled = enabled;
+            btnExport.IsEnabled = enabled;
+            btnNewPack.IsEnabled = enabled;
+            btnDeletePack.IsEnabled = enabled;
+        }
+
+        private void BtnExport_Click(object sender, RoutedEventArgs e)
+        {
+            string pack = CurrentPack;
+            if (string.IsNullOrWhiteSpace(pack))
+            {
+                Windows.MessageDialog.Info(Window.GetWindow(this), "Сначала выберите пак.", "Стикеры");
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Экспорт пака стикеров",
+                FileName = pack + ".zip",
+                Filter = "Архив (*.zip)|*.zip"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            bool ok = StickerService.ExportPack(pack, dialog.FileName);
+            Windows.MessageDialog.Info(Window.GetWindow(this),
+                ok ? "Пак сохранён: " + dialog.FileName : "Не удалось сохранить пак.",
+                "Стикеры");
+        }
+
+        #endregion
     }
 }

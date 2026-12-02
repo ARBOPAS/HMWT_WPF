@@ -161,8 +161,10 @@ namespace HMWT_MUI.NetTests
             Check("мастер видит свой скрытый бросок", gm.Chat.Count == 1, $"получено {gm.Chat.Count}");
             Check("игрок НЕ получает скрытый бросок", player.Chat.Count == 0, $"получено {player.Chat.Count}");
             Check("гость НЕ получает скрытый бросок", guest.Chat.Count == 0, $"получено {guest.Chat.Count}");
-            Check("в ленте хоста бросок помечен скрытым",
-                serverFeed.Any(f => f.Hidden && f.Formula == "1d20+2"));
+            // Скрытый бросок не кладётся в общую ленту вообще: иначе он уехал бы
+            // игрокам следующим снимком комнаты. Мастер видит его только у себя.
+            Check("скрытый бросок не попал в общую ленту",
+                !serverFeed.Any(f => f.Formula == "1d20+2" && f.Total == 21));
 
             // ─────────────── игрок пытается подделать скрытый бросок ───────────────
             Say("");
@@ -251,8 +253,10 @@ namespace HMWT_MUI.NetTests
             await server.BroadcastSnapshotAsync();
             var diskFeed = RoomStore.LoadFeed(manifest.Id, 500);
             Check("лента сохранена в файлы", diskFeed.Count > 0, $"записей {diskFeed.Count}");
-            Check("скрытый бросок тоже сохранён (для мастера)",
-                diskFeed.Any(f => f.Hidden));
+            // В общую историю на диске скрытые броски тоже не пишем —
+            // их не должен увидеть никто, кто откроет ленту комнаты.
+            Check("скрытые броски не попадают в общую историю",
+                !diskFeed.Any(f => f.Hidden));
 
             var reloaded = RoomStore.LoadManifest(manifest.Id);
             Check("комната читается заново", reloaded != null && reloaded.Id == manifest.Id);

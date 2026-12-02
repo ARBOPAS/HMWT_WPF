@@ -5066,6 +5066,35 @@ namespace HMWT_MUI.RoomUiTests
                 StickerService.DeleteSticker(added);
                 Check("стикер удаляется", added == null || !File.Exists(added));
 
+                // ── Импорт папки и экспорт в ZIP ──
+                string sourceDir = Path.Combine(Path.GetTempPath(), "stickers-src-" + Guid.NewGuid().ToString("N"));
+                string inner = Path.Combine(sourceDir, "Пак из папки");
+                Directory.CreateDirectory(inner);
+                File.WriteAllBytes(Path.Combine(inner, "a.png"), png);
+                File.WriteAllBytes(Path.Combine(inner, "b.png"), png);
+
+                int importedPacks = StickerService.ImportFolder(sourceDir);
+                Check("импорт папки создаёт пак", importedPacks >= 1, "паков: " + importedPacks);
+                Check("импортированный пак виден",
+                    StickerService.GetPacks().Any(x => x.StartsWith("Пак из папки")));
+
+                string importedPack = StickerService.GetPacks().First(x => x.StartsWith("Пак из папки"));
+                Check("стикеры из папки скопированы",
+                    StickerService.GetStickers(importedPack).Count >= 1);
+
+                string zipPath = Path.Combine(Path.GetTempPath(), "stickers-" + Guid.NewGuid().ToString("N") + ".zip");
+                Check("пак экспортируется в ZIP",
+                    StickerService.ExportPack(importedPack, zipPath) && File.Exists(zipPath));
+
+                int fromZip = StickerService.ImportZip(zipPath);
+                Check("ZIP импортируется обратно", fromZip >= 1, "паков: " + fromZip);
+
+                try { Directory.Delete(sourceDir, true); } catch { }
+                try { File.Delete(zipPath); } catch { }
+                foreach (string p2 in StickerService.GetPacks().Where(x => x.StartsWith("Пак из папки") ||
+                                                                        x.StartsWith("stickers-")).ToList())
+                    StickerService.DeletePack(p2);
+
                 StickerService.DeletePack(created ?? pack);
                 Check("пак удаляется",
                     !StickerService.GetPacks().Any(x => x == (created ?? pack)));

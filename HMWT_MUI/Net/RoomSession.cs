@@ -839,7 +839,7 @@ namespace HMWT_MUI.Net
                 }
 
                 _server.AddFeed(entry);
-                _ = _server.BroadcastSnapshotAsync();
+                _server.BroadcastChat(entry);
             }
             else
             {
@@ -871,7 +871,7 @@ namespace HMWT_MUI.Net
                     Text = text.Trim()
                 };
                 _server.AddFeed(entry);
-                _ = _server.BroadcastSnapshotAsync();
+                _server.BroadcastChat(entry);
             }
             else
             {
@@ -896,6 +896,7 @@ namespace HMWT_MUI.Net
                 case ".gif":
                 case ".webp":
                 case ".bmp":
+                case ".webm":
                     break;
                 default:
                     return false;
@@ -921,7 +922,6 @@ namespace HMWT_MUI.Net
                 };
                 _server.AddFeed(entry);
                 _server.BroadcastChat(entry);
-                _ = _server.BroadcastSnapshotAsync();
             }
             else
             {
@@ -961,7 +961,6 @@ namespace HMWT_MUI.Net
 
                 _server.AddFeed(entry);
                 _server.BroadcastChat(entry);
-                _ = _server.BroadcastSnapshotAsync();
                 return true;
             }
 

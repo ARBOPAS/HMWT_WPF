@@ -1,9 +1,17 @@
 <UserControl x:Class="HMWT_MUI.Controls.StickerPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Width="360">
-    <StackPanel>
-        <Grid Margin="0,0,0,10">
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -19,19 +27,40 @@
                     ToolTip="Удалить пак вместе со стикерами"/>
         </Grid>
 
-        <Border Background="{StaticResource B.Slate}" BorderBrush="{StaticResource B.Line}"
-                BorderThickness="1" CornerRadius="8" Padding="6">
-            <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
-                <WrapPanel x:Name="spStickers"/>
-            </ScrollViewer>
+        <!-- Сетку рисует WebView2: так webp и webm из Telegram видны и играются -->
+        <Border Grid.Row="1" Background="{StaticResource B.Slate}" BorderBrush="{StaticResource B.Line}"
+                BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+            <Grid>
+                <wv2:WebView2 x:Name="Web" Visibility="Collapsed"/>
+                <TextBlock x:Name="txtFallback" Text="Загрузка стикеров…"
+                           Foreground="{StaticResource B.Mute}" FontSize="12" FontStyle="Italic"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
         </Border>
 
-        <TextBlock x:Name="txtEmpty" Text="В паке пока нет стикеров"
-                   Foreground="{StaticResource B.Mute}" FontSize="11" FontStyle="Italic"
-                   Margin="2,8,0,0" Visibility="Collapsed"/>
+        <TextBlock Grid.Row="2" x:Name="txtStatus" FontSize="11" Foreground="{StaticResource B.Mute}"
+                   Margin="0,8,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
 
-        <Button x:Name="btnAddSticker" Content="Добавить стикер…" Height="32" Margin="0,10,0,0"
+        <Button Grid.Row="3" x:Name="btnAddSticker" Content="Добавить стикер…" Height="34" Margin="0,10,0,0"
                 Style="{StaticResource ActionBtn}" Click="BtnAddSticker_Click"
-                ToolTip="PNG, JPG, GIF или WebP — можно несколько сразу"/>
-    </StackPanel>
+                ToolTip="PNG, JPG, GIF, WebP или WebM — можно несколько сразу"/>
+
+        <Grid Grid.Row="4" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" x:Name="btnImport" Content="Импорт папки…" Height="30"
+                    Style="{StaticResource GhostBtn}" Click="BtnImport_Click"
+                    ToolTip="Взять готовую папку со стикерами: каждая подпапка станет паком"/>
+            <Button Grid.Column="1" x:Name="btnImportZip" Content="ZIP…" Height="30" Margin="8,0,0,0"
+                    Style="{StaticResource GhostBtn}" Padding="10,0" Click="BtnImportZip_Click"
+                    ToolTip="Импортировать пак из ZIP-архива"/>
+            <Button Grid.Column="2" x:Name="btnExport" Content="Экспорт…" Height="30" Margin="8,0,0,0"
+                    Style="{StaticResource GhostBtn}" Padding="10,0" Click="BtnExport_Click"
+                    ToolTip="Сохранить текущий пак в ZIP"/>
+        </Grid>
+    </Grid>
 </UserControl>

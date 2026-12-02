@@ -55,6 +55,9 @@ namespace HMWT_MUI.Net
         private const string RollsFile = "rolls.jsonl";
         private const string DiaryFile = "diary.md";
 
+        /// <summary>Замок записи истории: пишем из фоновых задач.</summary>
+        private static readonly object WriteLock = new object();
+
         /// <summary>Корень хранилища комнат.</summary>
         public static string RoomsRoot
         {
@@ -216,8 +219,34 @@ namespace HMWT_MUI.Net
                 var dir = GetRoomDir(roomId);
                 Directory.CreateDirectory(dir);
                 string file = Path.Combine(dir, entry.Kind == FeedKind.Roll ? RollsFile : ChatFile);
-                var line = JsonSerializer.Serialize(entry) + Environment.NewLine;
-                File.AppendAllText(file, line, Encoding.UTF8);
+
+                // В историю не пишем base64 картинок: файл раздувался до
+                // десятков мегабайт, и вход в комнату занимал секунды.
+                var light = new FeedEntry
+                {
+                    Kind = entry.Kind,
+                    At = entry.At,
+                    AuthorId = entry.AuthorId,
+                    AuthorName = entry.AuthorName,
+                    Text = entry.Text,
+                    Formula = entry.Formula,
+                    RollType = entry.RollType,
+                    Total = entry.Total,
+                    IndividualRolls = entry.IndividualRolls,
+                    Hidden = entry.Hidden,
+                    ImageBase64 = "",
+                    ImageExtension = entry.ImageExtension,
+                    ImageName = entry.ImageName,
+                    ImageId = entry.ImageId,
+                    FileId = entry.FileId,
+                    FileName = entry.FileName,
+                    FileSize = entry.FileSize,
+                    Sticker = entry.Sticker
+                };
+
+                var line = JsonSerializer.Serialize(light) + Environment.NewLine;
+
+                lock (WriteLock) File.AppendAllText(file, line, Encoding.UTF8);
 
                 // История не должна расти вечно: держим последнюю тысячу записей.
                 // Чистим, когда файл заметно переполнился, иначе перезапись

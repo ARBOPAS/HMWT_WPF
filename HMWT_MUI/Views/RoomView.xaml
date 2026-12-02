@@ -281,6 +281,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- Достаточная высота для текста: 36 пикселей не хватало, и вводимое
                      сообщение не отображалось. MinWidth у кнопки не даёт ей сжаться
@@ -293,49 +294,22 @@
                         Margin="10,0,0,0" MinWidth="46" MinHeight="46" Click="BtnChatIcon_Click"
                         FontFamily="Segoe UI Emoji" FontSize="20" Content="😀"
                         ToolTip="Иконки: отправить иконку приложения в чат"/>
-                <Button Grid.Column="2" x:Name="btnChatStickers" Style="{StaticResource RoomGhostBtn}"
+                <Button Grid.Column="2" x:Name="btnChatGifs" Style="{StaticResource RoomGhostBtn}"
+                        Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnChatGifs_Click"
+                        FontFamily="Segoe UI Emoji" FontSize="20" Content="🎞️"
+                        ToolTip="Гифки: избранное, отправка одним кликом"/>
+                <Button Grid.Column="3" x:Name="btnChatStickers" Style="{StaticResource RoomGhostBtn}"
                         Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnChatStickers_Click"
                         FontFamily="Segoe UI Emoji" FontSize="20" Content="🧩"
                         ToolTip="Стикеры: паки с картинками и гифками"/>
-                <Button Grid.Column="3" x:Name="btnAttach" Style="{StaticResource RoomGhostBtn}"
-                        Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnAttach_Click"
+                <Button Grid.Column="4" x:Name="btnAttach" Style="{StaticResource RoomGhostBtn}"
+                        Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnAttachFile_Click"
                         FontFamily="Segoe UI Emoji" FontSize="20" Content="📎"
-                        ToolTip="Прикрепить: гифка из избранного, картинка или файл">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="Гифка из избранного" Click="BtnChatGifs_Click"/>
-                            <MenuItem Header="Картинка или гифка с компьютера" Click="BtnAttachImage_Click"/>
-                            <MenuItem Header="Файл любого размера" Click="BtnAttachFile_Click"/>
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <Button Grid.Column="4" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
+                        ToolTip="Прикрепить файл: документы, картинки, архивы — любой файл"/>
+                <Button Grid.Column="5" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
                         Margin="8,0,0,0" MinWidth="120" MinHeight="46" Click="BtnSendChat_Click"/>
             </Grid>
         </Border>
 
-        <!-- Избранные гифки: всплывает над кнопкой, как в Discord -->
-        <Popup x:Name="gifPopup" PlacementTarget="{Binding ElementName=btnAttach}"
-               Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-            <Border Background="{StaticResource B.Panel}" BorderBrush="{StaticResource B.AccentEdge}"
-                    BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="22" ShadowDepth="0" Color="#000000" Opacity="0.7"/>
-                </Border.Effect>
-                <controls:ChatGifPanel x:Name="gifPanel"/>
-            </Border>
-        </Popup>
-
-        <!-- Стикеры: паки с картинками/гифками, всплывают над кнопкой -->
-        <Popup x:Name="stickerPopup" PlacementTarget="{Binding ElementName=btnChatStickers}"
-               Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-            <Border Background="{StaticResource B.Panel}" BorderBrush="{StaticResource B.AccentEdge}"
-                    BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="22" ShadowDepth="0" Color="#000000" Opacity="0.7"/>
-                </Border.Effect>
-                <controls:StickerPanel x:Name="stickerPanel"/>
-            </Border>
-        </Popup>
     </Grid>
 </UserControl>
