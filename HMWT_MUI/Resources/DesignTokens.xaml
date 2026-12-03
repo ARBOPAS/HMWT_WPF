@@ -853,7 +853,9 @@
             <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="{StaticResource B.Panel}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource B.Line}"/>
+            <!-- Латунная рамка по умолчанию: раньше карточка была обведена
+                 цветом линии, и золотыми выглядели только углы при наведении -->
+            <Setter Property="BorderBrush" Value="{StaticResource B.AccentDim}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <!-- Статичная толщина, не анимируем -->
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>

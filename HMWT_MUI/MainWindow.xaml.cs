@@ -563,20 +563,18 @@ namespace HMWT_MUI
 
             var delBox = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = (Brush)FindResource("B.Danger") };
 
-            // Крестик рисуем Path с Stretch=Uniform: IconView оставлял рисунок
-            // в единицах сетки 24×24 со сдвигом, и значок уезжал влево-вверх
-            delBox.Child = new System.Windows.Shapes.Path
+            // Крестик — обычный текст по центру: и Path, и IconView давали
+            // сдвиг из-за координат геометрии, и значок уезжал из кружка
+            delBox.Child = new System.Windows.Controls.TextBlock
             {
-                Data = Helpers.IconLibrary.Get("close"),
-                Stroke = Brushes.White,
-                StrokeThickness = 2.4,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                Stretch = Stretch.Uniform,
-                Width = 10,
-                Height = 10,
+                Text = "✕",
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center
             };
             delBtn.Content = delBox;
             delBtn.Click += (s, e) => { e.Handled = true; DeleteCharacter(id, name, card); };

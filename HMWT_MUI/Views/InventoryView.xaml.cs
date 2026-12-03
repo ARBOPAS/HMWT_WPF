@@ -2677,6 +2677,22 @@ namespace HMWT_MUI.Views
                 Margin = new Thickness(0, 0, 0, 4)
             };
 
+            // Мягкий круг под ячейками: группа читается как остров, а не
+            // как россыпь кружков на силуэте
+            var ringBack = new Border
+            {
+                Width = ringSize - 12,
+                Height = ringSize - 12,
+                CornerRadius = new CornerRadius((ringSize - 12) / 2),
+                Background = new SolidColorBrush(Color.FromArgb(0x66, 0x22, 0x1E, 0x2C)),
+                BorderBrush = (Brush)FindResource("B.Line"),
+                BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
+            ring.Children.Add(ringBack);
+
             var title = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(g.GroupName) ? g.SlotName : g.GroupName,
@@ -2691,7 +2707,22 @@ namespace HMWT_MUI.Views
                 VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = "Перетащить — переместить · Двойной клик — все ячейки"
             };
-            ring.Children.Add(title);
+
+            var titleHost = new Border
+            {
+                Background = (Brush)FindResource("B.PanelHi"),
+                BorderBrush = (Brush)FindResource("B.Line"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(8, 4, 8, 4),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.SizeAll,
+                ToolTip = title.ToolTip,
+                Child = title
+            };
+            title.Background = Brushes.Transparent;
+            ring.Children.Add(titleHost);
 
             for (int i = 0; i < visible; i++)
             {
@@ -2748,11 +2779,9 @@ namespace HMWT_MUI.Views
                 Visibility = Visibility.Collapsed,
                 Margin = new Thickness(0, 4, 0, 0)
             };
-            var btnAdd = new Button { Content = "+", Width = 30, Height = 30, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("B.Frost"), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, ToolTip = "Добавить ячейку" };
-            var btnRename = new Button { Width = 30, Height = 30, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, ToolTip = "Переименовать группу" };
-                DmUiKit.ApplyIcon(btnRename, "edit");
-            var btnDel = new Button { Width = 30, Height = 30, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, ToolTip = "Удалить группу (с подтверждением)" };
-                DmUiKit.ApplyIcon(btnDel, "close");
+            var btnAdd = MakeGroupServiceButton("plus", "Добавить ячейку", (Brush)FindResource("B.Ok"));
+            var btnRename = MakeGroupServiceButton("edit", "Переименовать группу", (Brush)FindResource("B.Accent"));
+            var btnDel = MakeGroupServiceButton("close", "Удалить группу (с подтверждением)", (Brush)FindResource("B.Danger"));
             svc.Children.Add(btnAdd);
             svc.Children.Add(btnRename);
             svc.Children.Add(btnDel);
@@ -2767,11 +2796,11 @@ namespace HMWT_MUI.Views
 
             // ── drag + двойной клик по центральному имени ──
             bool moved = false;
-            title.MouseLeftButtonDown += (s, e) =>
+            titleHost.MouseLeftButtonDown += (s, e) =>
             {
                 if (e.ClickCount >= 2) { OpenGroupCells(gid); return; }
                 moved = false;
-                title.CaptureMouse();
+                titleHost.CaptureMouse();
                 var start = e.GetPosition(canvasSilhouette);
                 double ox = Canvas.GetLeft(root), oy = Canvas.GetTop(root);
 
@@ -2787,16 +2816,57 @@ namespace HMWT_MUI.Views
                 };
                 up = (ss, ee) =>
                 {
-                    title.ReleaseMouseCapture();
-                    title.MouseMove -= move;
-                    title.MouseUp -= up;
+                    titleHost.ReleaseMouseCapture();
+                    titleHost.MouseMove -= move;
+                    titleHost.MouseUp -= up;
                     if (moved) _equipment.UpdateGroupPosition(gid, Canvas.GetLeft(root), Canvas.GetTop(root));
                 };
-                title.MouseMove += move;
-                title.MouseUp += up;
+                titleHost.MouseMove += move;
+                titleHost.MouseUp += up;
             };
 
             return root;
+        }
+
+        /// <summary>Кнопка группы: тёмная плашка с видимой иконкой и латунной рамкой на hover.</summary>
+        private Button MakeGroupServiceButton(string icon, string tip, Brush iconBrush)
+        {
+            var button = new Button
+            {
+                Width = 28,
+                Height = 28,
+                Margin = new Thickness(3, 0, 3, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = tip,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0)
+            };
+
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border), "bd");
+            border.SetValue(Border.BackgroundProperty, (Brush)FindResource("B.Panel"));
+            border.SetValue(Border.BorderBrushProperty, (Brush)FindResource("B.Line"));
+            border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+
+            var iconView = new FrameworkElementFactory(typeof(Helpers.IconView));
+            iconView.SetValue(Helpers.IconView.KindProperty, icon);
+            iconView.SetValue(Helpers.IconView.IconSizeProperty, 14.0);
+            iconView.SetValue(Helpers.IconView.IconBrushProperty, iconBrush);
+            iconView.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            iconView.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+            border.AppendChild(iconView);
+
+            template.VisualTree = border;
+            template.Triggers.Add(new Trigger
+            {
+                Property = IsMouseOverProperty,
+                Value = true,
+                Setters = { new Setter(Border.BorderBrushProperty, (Brush)FindResource("B.Accent"), "bd") }
+            });
+
+            button.Template = template;
+            return button;
         }
 
         private UIElement BuildCellVisual(EquipmentCell c)
