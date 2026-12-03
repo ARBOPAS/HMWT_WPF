@@ -90,6 +90,9 @@ namespace HMWT_MUI
             // Первый запуск после смены корня данных: объясняем, где теперь файлы
             Loaded += (_, __) => ShowStorageMigrationNotice();
 
+            // Тихая проверка обновлений на GitHub
+            Loaded += (_, __) => CheckUpdatesOnStartup();
+
             // Отладочный запуск звука: HMWT_DEBUG_AUDIO=<путь к файлу>.
             // Пишет в %TEMP%\hmwt-audio.log, играет ли MediaPlayer.
             string debugAudio = Environment.GetEnvironmentVariable("HMWT_DEBUG_AUDIO");
@@ -852,6 +855,109 @@ namespace HMWT_MUI
             var importDataItem = new MenuItem { Header = "Импорт данных из пакета…" };
             importDataItem.Click += (s, e) => ImportAllData();
             _settingsContextMenu.Items.Add(importDataItem);
+
+            _settingsContextMenu.Items.Add(new Separator());
+
+            // Обновления: проверка релизов на GitHub и установка новой версии
+            _updateItem = new MenuItem { Header = "Проверить обновления…" };
+            _updateItem.Click += (s, e) => ShowUpdates(manual: true);
+            _settingsContextMenu.Items.Add(_updateItem);
+        }
+
+        private MenuItem _updateItem;
+        private Services.UpdateInfo _pendingUpdate;
+
+        /// <summary>
+        /// Проверяет обновления. Вручную — с сообщением о результате,
+        /// автоматически — тихо, только подписывая пункт меню.
+        /// </summary>
+        private async void ShowUpdates(bool manual)
+        {
+            if (manual && _pendingUpdate != null)
+            {
+                new Windows.UpdateWindow(_pendingUpdate) { Owner = this }.ShowDialog();
+                return;
+            }
+
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                var info = await Services.UpdateService.CheckAsync();
+
+                if (!Services.UpdateService.IsNewer(info.Tag, Net.NetVersions.AppVersion))
+                {
+                    if (manual)
+                        MessageDialog.Info(this,
+                            $"У вас последняя версия: {Net.NetVersions.AppVersion}.", "Обновления");
+                    _pendingUpdate = null;
+                    UpdateMenuLabel();
+                    return;
+                }
+
+                _pendingUpdate = info;
+                UpdateMenuLabel();
+
+                if (manual)
+                    new Windows.UpdateWindow(info) { Owner = this }.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                if (manual)
+                    MessageDialog.Info(this,
+                        "Не удалось проверить обновления.\n\n" + ex.Message +
+                        "\n\nПроверьте подключение к интернету.", "Обновления");
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+        }
+
+        private void UpdateMenuLabel()
+        {
+            try
+            {
+                if (_updateItem == null) return;
+                _updateItem.Header = _pendingUpdate == null
+                    ? "Проверить обновления…"
+                    : $"Обновление {_pendingUpdate.Version} — скачать…";
+
+                SettingsButton.ToolTip = _pendingUpdate == null
+                    ? "Настройки"
+                    : $"Настройки · доступно обновление {_pendingUpdate.Version}";
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Тихая проверка при запуске: не чаще раза в 12 часов и только
+        /// у установленной копии (из bin\ не проверяем — это сборка разработчика).
+        /// </summary>
+        private async void CheckUpdatesOnStartup()
+        {
+            try
+            {
+                string exe = System.Reflection.Assembly.GetEntryAssembly()?.Location ?? "";
+                if (exe.IndexOf("\\bin\\", StringComparison.OrdinalIgnoreCase) >= 0) return;
+
+                string saved = DatabaseHelper.GetSetting("Ui_UpdateCheckUtc", "");
+                if (DateTime.TryParse(saved, out DateTime last) &&
+                    (DateTime.UtcNow - last).TotalHours < 12)
+                    return;
+
+                var info = await Services.UpdateService.CheckAsync();
+                DatabaseHelper.SaveSetting("Ui_UpdateCheckUtc", DateTime.UtcNow.ToString("o"));
+
+                if (Services.UpdateService.IsNewer(info.Tag, Net.NetVersions.AppVersion))
+                {
+                    _pendingUpdate = info;
+                    UpdateMenuLabel();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("[Обновления] тихая проверка: " + ex.Message);
+            }
         }
 
         /// <summary>

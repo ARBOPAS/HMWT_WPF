@@ -239,6 +239,9 @@
     <Compile Include="Controls\ChatGifPanel.xaml.cs">
       <DependentUpon>ChatGifPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\UpdateWindow.xaml.cs">
+      <DependentUpon>UpdateWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\StickerWindow.xaml.cs">
       <DependentUpon>StickerWindow.xaml</DependentUpon>
     </Compile>
@@ -248,6 +251,7 @@
     <Compile Include="Controls\StickerPanel.xaml.cs">
       <DependentUpon>StickerPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Services\UpdateService.cs" />
     <Compile Include="Services\StickerService.cs" />
     <Compile Include="Controls\AudioHost.xaml.cs">
       <DependentUpon>AudioHost.xaml</DependentUpon>
@@ -501,6 +505,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\ChatWebView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\UpdateWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

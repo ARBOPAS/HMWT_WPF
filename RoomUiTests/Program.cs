@@ -425,6 +425,7 @@ namespace HMWT_MUI.RoomUiTests
             CheckStorageLocation();
             CheckDataPack();
             CheckStickers();
+            CheckUpdates();
             CheckNetworkStats();
 
             Say("");
@@ -5108,6 +5109,28 @@ namespace HMWT_MUI.RoomUiTests
                 try { if (File.Exists(source)) File.Delete(source); } catch { }
                 try { StickerService.DeletePack(pack); } catch { }
             }
+        }
+
+        #endregion
+
+        #region === ОБНОВЛЕНИЯ ===
+
+        /// <summary>Разбор тегов GitHub и сравнение версий — без сети.</summary>
+        private static void CheckUpdates()
+        {
+            Check("тег v1.3.24.0 разбирается",
+                UpdateService.TryParseVersion("v1.3.24.0", out Version v1) && v1 == new Version(1, 3, 24, 0),
+                v1?.ToString());
+
+            Check("тег без v тоже разбирается",
+                UpdateService.TryParseVersion("1.2.0.0", out Version v2) && v2.Major == 1);
+
+            Check("мусорный тег отвергается",
+                !UpdateService.TryParseVersion("release-latest", out _));
+
+            Check("новая версия определяется", UpdateService.IsNewer("v1.3.25.0", "1.3.24.0"));
+            Check("та же версия не считается новой", !UpdateService.IsNewer("v1.3.24.0", "1.3.24.0"));
+            Check("старая версия не считается новой", !UpdateService.IsNewer("v1.3.23.0", "1.3.24.0"));
         }
 
         #endregion

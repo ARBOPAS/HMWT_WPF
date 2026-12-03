@@ -162,7 +162,8 @@
     <Compile Include="..\HMWT_MUI\Services\SrdItemImporter.cs"><Link>App\SrdItemImporter.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\SummonService.cs"><Link>App\SummonService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\ChatFavoritesService.cs"><Link>App\ChatFavoritesService.cs</Link></Compile>
-        <Compile Include="..\HMWT_MUI\Services\StickerService.cs"><Link>App\StickerService.cs</Link></Compile>
+        <Compile Include="..\HMWT_MUI\Services\UpdateService.cs"><Link>App\UpdateService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\StickerService.cs"><Link>App\StickerService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\DataPackService.cs"><Link>App\DataPackService.cs</Link></Compile>
 <Compile Include="..\HMWT_MUI\Services\ChatFileStore.cs"><Link>App\ChatFileStore.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\CharacterDefenseCatalog.cs"><Link>App\CharacterDefenseCatalog.cs</Link></Compile>
