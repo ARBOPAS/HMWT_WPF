@@ -366,12 +366,41 @@ namespace HMWT_MUI.Net
             catch (Exception ex) { Debug.WriteLine($"[RoomStore] SaveDiary: {ex.Message}"); }
         }
 
+        /// <summary>
+        /// Считает записи в JSONL по байтам: раньше File.ReadLines читал и
+        /// разбирал весь файл для каждого помещения, и панель отряда
+        /// открывалась секундами.
+        /// </summary>
         private static int CountLines(string file)
         {
             try
             {
                 if (!File.Exists(file)) return 0;
-                return File.ReadLines(file).Count(l => !string.IsNullOrWhiteSpace(l));
+
+                int lines = 0;
+                byte[] buffer = new byte[64 * 1024];
+                using var stream = File.OpenRead(file);
+                int read;
+                bool lastWasNewLine = true;
+
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    for (int i = 0; i < read; i++)
+                    {
+                        if (buffer[i] == (byte)'\n')
+                        {
+                            if (!lastWasNewLine) lines++;
+                            lastWasNewLine = true;
+                        }
+                        else if (buffer[i] != (byte)'\r')
+                        {
+                            lastWasNewLine = false;
+                        }
+                    }
+                }
+
+                if (!lastWasNewLine) lines++;
+                return lines;
             }
             catch { return 0; }
         }

@@ -544,7 +544,9 @@ namespace HMWT_MUI
             ApplyCharacterCardVisuals(card, name, charClass, race, level, hp, photoPath);
             card.Width = 251;
             card.Height = 313;
-            card.Clip = new RectangleGeometry(new Rect(0, 0, 251, 313), 12, 12);
+            // Рамку НЕ обрезаем: Clip с радиусом 12 срезал углы латунной рамки,
+            // и на наведении они выглядели «выкушенными». Клипаем только
+            // содержимое карточки, чуть внутри рамки.
             // круглый крестик удаления (правый низ фото, по наведению)
             var delBtn = new Button
             {
@@ -606,6 +608,12 @@ namespace HMWT_MUI
             Color accent = ClassAccentColor(cls);
 
             var grid = new Grid { ClipToBounds = true };
+            grid.SizeChanged += (s2, e2) =>
+            {
+                if (grid.ActualWidth <= 0 || grid.ActualHeight <= 0) return;
+                grid.Clip = new RectangleGeometry(
+                    new Rect(0, 0, grid.ActualWidth, grid.ActualHeight), 10, 10);
+            };
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(170) });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 

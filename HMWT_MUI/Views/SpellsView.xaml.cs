@@ -853,10 +853,13 @@ namespace HMWT_MUI.Views
         private void AddLegendRow(UIElement icon, string text)
         {
             var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            // Образец — отдельной колонкой по содержимому, а не фиксированные
+            // 46 px: «3 уровень» и «Заговор» налезали на пояснение.
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             icon.SetValue(VerticalAlignmentProperty, VerticalAlignment.Top);
+            icon.SetValue(MarginProperty, new Thickness(0, 0, 14, 0));
             Grid.SetColumn(icon, 0);
             row.Children.Add(icon);
 
