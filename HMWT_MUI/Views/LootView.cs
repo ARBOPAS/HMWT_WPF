@@ -119,11 +119,37 @@ namespace HMWT_MUI.Views
             return DmUiKit.Panel(panel, new Thickness(16));
         }
 
+        /// <summary>Мелкая подпись над полем формы.</summary>
+        private TextBlock Caption(string text, int column, double leftMargin)
+        {
+            var label = new TextBlock
+            {
+                Text = text,
+                FontSize = 10.5,
+                Foreground = DmUiKit.B("Mute"),
+                Margin = new Thickness(leftMargin, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            Grid.SetColumn(label, column);
+            return label;
+        }
+
         private Border BuildCatalog()
         {
             var panel = new StackPanel();
 
             panel.Children.Add(Head("СПРАВОЧНИК ПРЕДМЕТОВ"));
+
+            // Подписи над полями: пустой TextBox без них непонятен
+            var categoryLabels = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            categoryLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            categoryLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+            categoryLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            categoryLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            categoryLabels.Children.Add(Caption("Категория добычи", 0, 0));
+            categoryLabels.Children.Add(Caption("Новая категория", 1, 8));
+            panel.Children.Add(categoryLabels);
 
             var categoryRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
             categoryRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -176,7 +202,19 @@ namespace HMWT_MUI.Views
             panel.Children.Add(itemsBox);
 
             // ── форма предмета ──
-            var form = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+            var formLabels = new Grid { Margin = new Thickness(0, 12, 0, 4) };
+            formLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            formLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+            formLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            formLabels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+
+            formLabels.Children.Add(Caption("Название предмета", 0, 0));
+            formLabels.Children.Add(Caption("Редкость", 1, 6));
+            formLabels.Children.Add(Caption("Кол-во от", 2, 6));
+            formLabels.Children.Add(Caption("Кол-во до", 3, 6));
+            panel.Children.Add(formLabels);
+
+            var form = new Grid { Margin = new Thickness(0, 0, 0, 0) };
             form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
             form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
@@ -211,9 +249,13 @@ namespace HMWT_MUI.Views
 
             panel.Children.Add(form);
 
+            var noteLabel = Caption("Заметка: свойства, вес, эффект", 0, 0);
+            noteLabel.Margin = new Thickness(0, 8, 0, 4);
+            panel.Children.Add(noteLabel);
+
             _itemNote.Style = (Style)FindResource("TextField");
             _itemNote.Height = 32;
-            _itemNote.Margin = new Thickness(0, 8, 0, 0);
+            _itemNote.Margin = new Thickness(0, 0, 0, 0);
             _itemNote.ToolTip = "Заметка: свойства, вес, что угодно";
             panel.Children.Add(_itemNote);
 

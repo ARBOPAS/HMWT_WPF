@@ -75,10 +75,6 @@ namespace HMWT_MUI.Views
             head.Children.Add(_headerChips);
             root.Children.Add(head);
 
-            // ── кнопки ведения боя ──
-            root.Children.Add(_turnRow);
-            root.Children.Add(_actionsRow);
-
             root.Children.Add(_emptyHint);
 
             // Список участников должен прокручиваться: в окне видно 7 карточек,
@@ -88,13 +84,31 @@ namespace HMWT_MUI.Views
             scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             scroll.Margin = new Thickness(0, 0, 0, 0);
 
+            // Кнопки ведения боя — отдельной панелью внизу, всегда на виду
+            var footer = new Border
+            {
+                BorderBrush = DmUiKit.B("Line"),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 8, 0, 0),
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+
+            var footerStack = new StackPanel();
+            footerStack.Children.Add(_turnRow);
+            footerStack.Children.Add(_actionsRow);
+            footer.Child = footerStack;
+
             var layout = new Grid();
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
             Grid.SetRow(root, 0);
             Grid.SetRow(scroll, 1);
+            Grid.SetRow(footer, 2);
             layout.Children.Add(root);
             layout.Children.Add(scroll);
+            layout.Children.Add(footer);
 
             Content = layout;
             BuildButtons();
@@ -138,8 +152,8 @@ namespace HMWT_MUI.Views
         private static void AddButton(Panel host, string text, RoutedEventHandler handler,
             DmUiKit.ButtonKind kind, string tooltip, double width, string icon = null)
         {
-            var button = DmUiKit.Action(text, handler, kind, tooltip, width, 28, icon);
-            button.Margin = new Thickness(0, 0, 6, 6);
+            var button = DmUiKit.Action(text, handler, kind, tooltip, width, 32, icon);
+            button.Margin = new Thickness(0, 0, 6, 4);
             host.Children.Add(button);
         }
 

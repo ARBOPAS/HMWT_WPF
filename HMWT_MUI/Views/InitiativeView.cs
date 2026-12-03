@@ -94,45 +94,102 @@ namespace HMWT_MUI.Views
             titleRow.Children.Add(rightButtons);
             toolbar.Children.Add(titleRow);
 
-            // ── выбор группы боя ──
-            var groupRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-            groupRow.Children.Add(new TextBlock
+            // ── одна карточка инструментов: группы и добавление жетонов ──
+            var tools = new Border
+            {
+                Background = DmUiKit.B("Slate"),
+                BorderBrush = DmUiKit.B("Line"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 10, 0, 0)
+            };
+
+            var toolsStack = new StackPanel();
+
+            var groupRow = new Grid();
+            groupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            groupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            groupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var groupLabel = new TextBlock
             {
                 Text = "Группа:",
                 FontSize = 11,
                 Foreground = DmUiKit.B("Mute"),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 8, 0)
-            });
+            };
+            Grid.SetColumn(groupLabel, 0);
+            groupRow.Children.Add(groupLabel);
 
-            _groupCombo.Width = 260;
+            _groupCombo.Width = double.NaN;
+            _groupCombo.Height = 32;
+            _groupCombo.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _groupCombo.Margin = new Thickness(0, 0, 12, 0);
             _groupCombo.SelectionChanged += (s, e) => OnGroupChanged();
+            Grid.SetColumn(_groupCombo, 1);
             groupRow.Children.Add(_groupCombo);
-            groupRow.Children.Add(DmUiKit.Action("＋ Новая группа", (s, e) => CreateGroup(), DmUiKit.ButtonKind.Primary,
-                "Создать новую стычку", 150, 30));
-            groupRow.Children.Add(DmUiKit.Action("Переименовать", (s, e) => RenameGroup(), DmUiKit.ButtonKind.Ghost, null, 140, 30));
-            groupRow.Children.Add(DmUiKit.Action("Удалить группу", (s, e) => DeleteGroup(), DmUiKit.ButtonKind.Danger,
-                "Удалить группу вместе со всеми жетонами", 150, 30));
-            toolbar.Children.Add(groupRow);
 
-            // ── добавление жетонов ──
-            var addRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            addRow.Children.Add(DmUiKit.Action("＋ Существо из бестиария", (s, e) => OpenPicker(),
-                DmUiKit.ButtonKind.Primary, "Добавить существ из своего бестиария", 210, 30));
+            var groupButtons = new StackPanel { Orientation = Orientation.Horizontal };
+            var newGroup = DmUiKit.Action("＋ Новая группа", (s, e) => CreateGroup(), DmUiKit.ButtonKind.Primary,
+                "Создать новую стычку", 150, 32);
+            newGroup.Margin = new Thickness(0, 0, 8, 0);
+            var renameGroup = DmUiKit.Action("Переименовать", (s, e) => RenameGroup(), DmUiKit.ButtonKind.Ghost,
+                null, 130, 32);
+            renameGroup.Margin = new Thickness(0, 0, 8, 0);
+            var deleteGroup = DmUiKit.Action("Удалить", (s, e) => DeleteGroup(), DmUiKit.ButtonKind.Danger,
+                "Удалить группу вместе со всеми жетонами", 110, 32);
+            groupButtons.Children.Add(newGroup);
+            groupButtons.Children.Add(renameGroup);
+            groupButtons.Children.Add(deleteGroup);
+            Grid.SetColumn(groupButtons, 2);
+            groupRow.Children.Add(groupButtons);
+
+            toolsStack.Children.Add(groupRow);
+
+            var divider = new Border
+            {
+                Height = 1,
+                Background = DmUiKit.B("Line"),
+                Margin = new Thickness(0, 10, 0, 10)
+            };
+            toolsStack.Children.Add(divider);
+
+            var addRow = new StackPanel { Orientation = Orientation.Horizontal };
+            var fromBestiary = DmUiKit.Action("＋ Существо из бестиария", (s, e) => OpenPicker(),
+                DmUiKit.ButtonKind.Primary, "Добавить существ из своего бестиария", 220, 32);
+            fromBestiary.Margin = new Thickness(0, 0, 8, 0);
+            addRow.Children.Add(fromBestiary);
 
             addRow.Children.Add(DmUiKit.Separator());
 
-            addRow.Children.Add(_nameBox);
+            _nameBox.Height = 32;
+            _nameBox.Width = 170;
             _nameBox.Margin = new Thickness(0, 0, 6, 0);
+            _nameBox.ToolTip = "Имя жетона";
+            addRow.Children.Add(_nameBox);
+
+            _modBox.Height = 32;
+            _modBox.Width = 64;
+            _modBox.Margin = new Thickness(0, 0, 8, 0);
+            _modBox.ToolTip = "Модификатор инициативы";
             addRow.Children.Add(_modBox);
-            _modBox.Margin = new Thickness(0, 0, 6, 0);
-            addRow.Children.Add(DmUiKit.Action("＋ По имени", (s, e) => AddByName(), DmUiKit.ButtonKind.Ghost,
-                "Добавить жетон с введённым именем и модификатором", 130, 30));
+
+            var byName = DmUiKit.Action("＋ По имени", (s, e) => AddByName(), DmUiKit.ButtonKind.Ghost,
+                "Добавить жетон с введённым именем и модификатором", 130, 32);
+            byName.Margin = new Thickness(0, 0, 8, 0);
+            addRow.Children.Add(byName);
 
             addRow.Children.Add(DmUiKit.Separator());
-            addRow.Children.Add(DmUiKit.Action("＋ Отряд игроков", (s, e) => AddParty(),
-                DmUiKit.ButtonKind.Ghost, "Добавить персонажей из отряда с их инициативой", 170, 30));
-            toolbar.Children.Add(addRow);
+
+            var fromParty = DmUiKit.Action("＋ Отряд игроков", (s, e) => AddParty(),
+                DmUiKit.ButtonKind.Ghost, "Добавить персонажей из отряда с их инициативой", 170, 32);
+            addRow.Children.Add(fromParty);
+
+            toolsStack.Children.Add(addRow);
+            tools.Child = toolsStack;
+            toolbar.Children.Add(tools);
 
             Grid.SetRow(toolbar, 0);
             root.Children.Add(toolbar);
