@@ -307,12 +307,12 @@
                         Margin="8,0,0,0" MinWidth="46" MinHeight="46" Click="BtnAttachFile_Click"
                         FontFamily="Segoe UI Emoji" FontSize="20" Content="📎"
                         ToolTip="Прикрепить файл: документы, картинки, архивы — любой файл"/>
-                <Button Grid.Column="5" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
-                        Margin="8,0,0,0" MinWidth="120" MinHeight="46" Click="BtnSendChat_Click"/>
-                <CheckBox Grid.Column="6" x:Name="chkSendAsImage" Content="картинкой"
-                          IsChecked="True" Margin="10,0,0,0" VerticalAlignment="Center"
-                          FontSize="11" Foreground="{StaticResource B.Mute}"
+                <CheckBox Grid.Column="5" x:Name="chkSendAsImage" Content="картинкой"
+                          IsChecked="True" Margin="8,0,0,0" VerticalAlignment="Center"
+                          FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource B.Accent}"
                           ToolTip="Картинки уходят изображением. Снимите галочку — уйдут файлом"/>
+                <Button Grid.Column="6" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
+                        Margin="8,0,0,0" MinWidth="120" MinHeight="46" Click="BtnSendChat_Click"/>
             </Grid>
         </Border>
 

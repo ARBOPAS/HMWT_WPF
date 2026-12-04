@@ -318,6 +318,7 @@ namespace HMWT_MUI.Views
 
         // Плашка загрузки карты в правом верхнем углу полотна
         private Border _mapLoadPill;
+        private StackPanel _mapTopBars;
         private TextBlock _mapLoadText;
         private ProgressBar _mapLoadBar;
         private readonly ComboBox _sceneCombo = DmUiKit.Combo(new[] { "—" }, "—", false, 170);
@@ -717,6 +718,7 @@ namespace HMWT_MUI.Views
 
         public void Refresh()
         {
+            try { if (_mapTopBars != null) _mapTopBars.Visibility = Visibility.Visible; } catch { }
             try
             {
                 LoadCombatants();

@@ -26,6 +26,9 @@ namespace HMWT_MUI.Controls
         /// <summary>Нажали «Сохранить…» на карточке файла: (id, имя, размер).</summary>
         public event Action<string, string, long> FileSaveRequested;
 
+        /// <summary>Долистали до верха — просим более старые записи.</summary>
+        public event Action OlderRequested;
+
         /// <summary>
         /// «Открыть»/«Показать в папке» на карточке: (id, имя, размер, показать).
         /// Файл скачивается во временную папку и открывается системным приложением.
@@ -151,6 +154,13 @@ namespace HMWT_MUI.Controls
             Send("append", entries);
         }
 
+        /// <summary>Вставляет старые записи над лентой (постраничная подгрузка).</summary>
+        public void PrependFeed(IList<FeedEntry> entries)
+        {
+            if (entries == null || entries.Count == 0) return;
+            Send("prepend", entries);
+        }
+
         private void Send(string type, IList<FeedEntry> entries)
         {
             var payload = new
@@ -208,6 +218,18 @@ namespace HMWT_MUI.Controls
             }
         }
 
+        /// <summary>Картинки нет на хосте (старая история) — снимаем «загружается».</summary>
+        public void MarkImageUnavailable(string imageId)
+        {
+            if (!IsReady || _core == null || string.IsNullOrWhiteSpace(imageId)) return;
+            try
+            {
+                string payload = JsonSerializer.Serialize(new { type = "imageMissing", id = imageId }, _json);
+                _core.PostWebMessageAsJson(payload);
+            }
+            catch { }
+        }
+
         public void UpdateImage(string imageId, string base64, string extension)
         {
             if (!IsReady || _core == null || string.IsNullOrWhiteSpace(imageId)) return;
@@ -252,6 +274,12 @@ namespace HMWT_MUI.Controls
 
                 // «Сохранить…» на карточке файла: байты запрашиваются только
                 // после подтверждения размера, в самой ленте их нет
+                if (type == "older")
+                {
+                    OlderRequested?.Invoke();
+                    return;
+                }
+
                 if (type == "chatFile" || type == "chatFileOpen" || type == "chatFileShow")
                 {
                     string id = doc.RootElement.TryGetProperty("id", out var fid) ? fid.GetString() : "";
@@ -397,6 +425,7 @@ window.chrome.webview.addEventListener('message', (e) => {
   else if (m.type === 'append') append(m.entries || []);
   else if (m.type === 'image') updateImage(m);
   else if (m.type === 'fileProgress') setFileProgress(m.id, m.percent);
+  else if (m.type === 'imageMissing') markImageMissing(m.id);
 });
 window.chrome.webview.postMessage({ type: 'ready' });
 
@@ -543,6 +572,13 @@ function makeImage(base64, ext, name, sticker) {
   img.addEventListener('load', () => scrollToBottom());
   return img;
 }
+function markImageMissing(id) {
+  const row = feed.querySelector('[data-image-id=""' + id + '""]');
+  if (!row) return;
+  row.innerHTML = '';
+  row.appendChild(el('div', 'missing', 'Картинка недоступна (нет в истории)'));
+}
+
 function updateImage(m) {
   if (!m || !m.id) return;
   const row = feed.querySelector('[data-image-id=""' + m.id + '""]');
@@ -577,6 +613,30 @@ function updateImage(m) {
   img.src = 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';base64,' + m.image;
   img.addEventListener('load', () => scrollToBottom());
 }
+function prepend(entries) {
+  if (!entries || !entries.length) return;
+
+  const before = document.body.scrollHeight;
+  const frag = document.createDocumentFragment();
+  for (const e of entries) frag.appendChild(rowFor(e));
+  feed.insertBefore(frag, feed.firstChild);
+
+  const after = document.body.scrollHeight;
+  const el = document.scrollingElement || document.documentElement;
+  el.scrollTop += (after - before);
+}
+
+let olderAsked = false;
+
+document.addEventListener('scroll', () => {
+  const el = document.scrollingElement || document.documentElement;
+  if (el.scrollTop < 80 && !olderAsked) {
+    olderAsked = true;
+    window.chrome.webview.postMessage({ type: 'older' });
+    setTimeout(() => { olderAsked = false; }, 800);
+  }
+}, { passive: true });
+
 function append(entries) {
   for (const e of entries) feed.appendChild(rowFor(e));
 

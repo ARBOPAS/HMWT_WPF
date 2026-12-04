@@ -1247,7 +1247,18 @@ namespace HMWT_MUI.Net
                 }
             }
 
-            if (string.IsNullOrEmpty(base64)) return;
+            if (string.IsNullOrEmpty(base64))
+            {
+                // Файла нет (старая история) — отвечаем пусто, чтобы клиент
+                // перестал ждать и показал «недоступна», а не крутил вечно
+                _ = SendSafeAsync(conn, new NetMessage(MsgType.ChatImageResponse, new ChatImageResponse
+                {
+                    ImageId = request.ImageId,
+                    ImageBase64 = "",
+                    ImageExtension = ""
+                }));
+                return;
+            }
 
             _ = SendSafeAsync(conn, new NetMessage(MsgType.ChatImageResponse, new ChatImageResponse
             {

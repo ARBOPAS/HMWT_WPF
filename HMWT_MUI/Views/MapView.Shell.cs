@@ -426,6 +426,7 @@ namespace HMWT_MUI.Views
             // Обе строки живут в одной ячейке сетки: иначе вторая строка
             // накладывалась на первую и её не было видно.
             var topBars = new StackPanel { Orientation = Orientation.Vertical };
+            _mapTopBars = topBars;
             topBars.Children.Add(bar);
             topBars.Children.Add(dmBar);
 

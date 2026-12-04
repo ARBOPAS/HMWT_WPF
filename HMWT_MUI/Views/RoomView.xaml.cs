@@ -75,6 +75,10 @@ namespace HMWT_MUI.Views
         private readonly Dictionary<string, DateTime> _chatImageRequestedAt = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         private DispatcherTimer _chatImageTimer;
 
+        // Лента грузится порциями: 25 последних, остальные — при прокрутке вверх
+        private int _oldestShownIndex;
+        private const int FeedPageSize = 25;
+
         /// <summary>Спрятать WebView под оверлеем: HWND WebView2 всегда выше WPF.</summary>
         public void SetChatOccluded(bool hidden)
         {
@@ -196,6 +200,7 @@ namespace HMWT_MUI.Views
                 try { _gifWindow?.Close(); } catch { }
             };
 
+            ChatWeb.OlderRequested += OnOlderRequested;
             _session.ChatImageReceived += OnChatImageReceived;
             _session.TradeReceived += OnTradeReceived;
             if (_session.PendingTradeOffer != null)
@@ -305,8 +310,30 @@ namespace HMWT_MUI.Views
             RefreshAll();
         }));
 
+        /// <summary>Догружает предыдущие 25 записей, когда долистали до верха.</summary>
+        private void OnOlderRequested()
+        {
+            try
+            {
+                var all = _session.GetFeed(300);
+                int from = Math.Max(0, _oldestShownIndex - FeedPageSize);
+                if (from >= _oldestShownIndex) return;
+
+                var older = all.Skip(from).Take(_oldestShownIndex - from).ToList();
+                ChatWeb.PrependFeed(older);
+                _oldestShownIndex = from;
+            }
+            catch (Exception ex) { Debug.WriteLine($"[Chat] older: {ex.Message}"); }
+        }
+
         private void OnChatImageReceived(string imageId, string base64, string extension)
         {
+            if (string.IsNullOrEmpty(base64))
+            {
+                ChatWeb.MarkImageUnavailable(imageId);
+                return;
+            }
+
             _ui.BeginInvoke(new Action(() =>
             {
                 _requestedChatImages.Remove(imageId);
@@ -1352,7 +1379,9 @@ namespace HMWT_MUI.Views
                 {
                     if (_renderedFeedCount < 0 || feed.Count < _renderedFeedCount)
                     {
-                        ChatWeb.SetFeed(feed);
+                        // Первая отрисовка — только последние 25 записей
+                        _oldestShownIndex = Math.Max(0, feed.Count - FeedPageSize);
+                        ChatWeb.SetFeed(feed.Skip(_oldestShownIndex).ToList());
                     }
                     else if (feed.Count > _renderedFeedCount)
                     {
