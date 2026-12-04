@@ -293,6 +293,26 @@ namespace HMWT_MUI.Views
         private const double RotateSpeed = 75;   // градусов в секунду
         private readonly TextBlock _status = new TextBlock();
 
+        // Все открытые карты: если WPF падает на геометрии тумана,
+        // приложение должно погасить туман, а не закрыться.
+        private static readonly List<WeakReference<MapView>> _allMaps = new List<WeakReference<MapView>>();
+
+        /// <summary>Аварийно убирает туман со всех карт после COMException.</summary>
+        public static void EmergencyFogOff()
+        {
+            foreach (var reference in _allMaps.ToList())
+            {
+                if (!reference.TryGetTarget(out MapView view)) continue;
+                try
+                {
+                    view._fog.Data = null;
+                    view._fogDark.Data = null;
+                    view._fog.UpdateLayout();
+                }
+                catch { }
+            }
+        }
+
         private Window _hotkeyWindow;
         private bool _hotkeysAttached;
 
@@ -438,6 +458,7 @@ namespace HMWT_MUI.Views
             // Подписку на клавиши вешаем на окно после загрузки
             Loaded += (s, e) => MapHotkeys(attach: true);
             Unloaded += (s, e) => MapHotkeys(attach: false);
+            _allMaps.Add(new WeakReference<MapView>(this));
             _characterId = characterId;
 
             Focusable = true;

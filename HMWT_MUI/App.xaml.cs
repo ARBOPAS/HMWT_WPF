@@ -89,6 +89,20 @@ namespace HMWT_MUI
         /// </summary>
         protected override void OnStartup(StartupEventArgs e)
         {
+            // WPF иногда падает COMException при вычислении границ
+            // CombinedGeometry (туман карты). Гасим туман и продолжаем
+            // работу: карта без тумана лучше, чем закрытое приложение.
+            DispatcherUnhandledException += (s, args) =>
+            {
+                if (args.Exception is System.Runtime.InteropServices.COMException com &&
+                    (com.StackTrace ?? "").Contains("PathGeometry"))
+                {
+                    try { Views.MapView.EmergencyFogOff(); } catch { }
+                    LogCrash(com);
+                    args.Handled = true;
+                }
+            };
+
             base.OnStartup(e);
 
             // Пока главное окно собирается — инициализация базы, чтение персонажей,
@@ -163,6 +177,19 @@ namespace HMWT_MUI
                     System.Diagnostics.Debug.WriteLine($"[Зона] бросок: {ex.Message}");
                 }
             }));
+        }
+
+        /// <summary>Пишет аварийный случай тумана в crash.log рядом с данными.</summary>
+        private static void LogCrash(Exception ex)
+        {
+            try
+            {
+                string dir = AppPaths.Root;
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "crash.log"),
+                    $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} туман: {ex}\r\n");
+            }
+            catch { }
         }
     }
 }

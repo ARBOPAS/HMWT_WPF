@@ -484,9 +484,12 @@ namespace HMWT_MUI.Views
                     catch { }
                 }
 
-                Geometry fogGeometry = safe.Children.Count == 0
-                    ? (Geometry)outer
-                    : new CombinedGeometry(GeometryCombineMode.Exclude, outer, safe);
+                // EvenOdd вместо булева Exclude: GeometryGroup не вызывает
+                // PathGeometry.InternalCombine, на котором WPF падал
+                // COMException, и стоит заметно дешевле.
+                var fogGeometry = new GeometryGroup { FillRule = FillRule.EvenOdd };
+                fogGeometry.Children.Add(outer);
+                foreach (var child in safe.Children) fogGeometry.Children.Add(child);
 
                 try { fogGeometry.Freeze(); } catch { }
                 _fog.Data = fogGeometry;
