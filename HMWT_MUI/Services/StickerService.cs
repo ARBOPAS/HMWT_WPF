@@ -19,6 +19,49 @@ namespace HMWT_MUI.Services
 
         public static string Root => Path.Combine(AppPaths.Root, "Stickers");
 
+        /// <summary>Переименовывает пак (папку). Возвращает false, если имя занято.</summary>
+        public static bool RenamePack(string oldName, string newName, out string error)
+        {
+            error = "";
+            try
+            {
+                if (string.IsNullOrWhiteSpace(oldName) || string.IsNullOrWhiteSpace(newName))
+                {
+                    error = "Пустое имя пака.";
+                    return false;
+                }
+
+                foreach (char bad in Path.GetInvalidFileNameChars())
+                    newName = newName.Replace(bad, '_');
+
+                newName = newName.Trim();
+                if (newName.Length == 0)
+                {
+                    error = "Пустое имя пака.";
+                    return false;
+                }
+
+                string root = Root;
+                string from = Path.Combine(root, oldName);
+                string to = Path.Combine(root, newName);
+
+                if (!Directory.Exists(from)) { error = "Пак не найден."; return false; }
+                if (Directory.Exists(to) && !string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "Пак с таким именем уже есть.";
+                    return false;
+                }
+
+                Directory.Move(from, to);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
         /// <summary>Список паков. Если ничего нет — создаём стартовый.</summary>
         public static IReadOnlyList<string> GetPacks()
         {

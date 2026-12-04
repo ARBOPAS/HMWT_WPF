@@ -239,6 +239,55 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ДАННЫЕ И ПЕРЕНОСЫ -->
+                <Border Style="{StaticResource SetCard}">
+                    <StackPanel>
+                        <TextBlock Text="Данные и переносы" Style="{StaticResource SetHeader}"/>
+                        <TextBlock Style="{StaticResource SetNote}" Margin="0,6,0,14" TextWrapping="Wrap"
+                                   Text="Всё, что раньше было разбросано по подвалу листа и главному окну. Файлы переносятся как есть: на другом компьютере их можно сразу импортировать."/>
+
+                        <TextBlock Text="Персонаж" Style="{StaticResource SetLabel}" Margin="0,2,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="cbDataCharacter" Width="260" Height="32"
+                                      Style="{StaticResource DarkComboBox}" ToolTip="Кого экспортировать"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Экспорт персонажа…" Style="{StaticResource SetBtn}"
+                                    Click="BtnExportCharacterData_Click"/>
+                            <Button Content="Импорт персонажа…" Style="{StaticResource SetBtn}" Margin="8,0,0,0"
+                                    Click="BtnImportCharacterData_Click"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Справочники" Style="{StaticResource SetLabel}" Margin="0,16,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Предметы и заклинания…" Style="{StaticResource SetBtn}"
+                                    Click="BtnExportCatalogs_Click"/>
+                            <Button Content="Импорт справочника…" Style="{StaticResource SetBtn}" Margin="8,0,0,0"
+                                    Click="BtnImportCatalogs_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Бестиарий: экспорт…" Style="{StaticResource SetBtn}"
+                                    Click="BtnExportBestiary_Click"/>
+                            <Button Content="Бестиарий: импорт…" Style="{StaticResource SetBtn}" Margin="8,0,0,0"
+                                    Click="BtnImportBestiary_Click"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Всё сразу" Style="{StaticResource SetLabel}" Margin="0,16,0,6"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Экспорт всех данных…" Style="{StaticResource SetBtn}"
+                                    Click="BtnExportAllData_Click"/>
+                            <Button Content="Импорт всех данных…" Style="{StaticResource SetBtn}" Margin="8,0,0,0"
+                                    Click="BtnImportAllData_Click"/>
+                            <Button Content="Открыть папку данных" Style="{StaticResource SetBtn}" Margin="8,0,0,0"
+                                    Click="BtnOpenDataFolder_Click"/>
+                        </StackPanel>
+
+                        <TextBlock x:Name="txtDataHint" Style="{StaticResource SetNote}"
+                                   Margin="0,10,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- РЕСУРСЫ -->
                 <Border Style="{StaticResource SetCard}">
                     <StackPanel>

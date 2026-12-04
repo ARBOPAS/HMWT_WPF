@@ -162,7 +162,15 @@
     <Compile Include="..\HMWT_MUI\Services\SrdItemImporter.cs"><Link>App\SrdItemImporter.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\SummonService.cs"><Link>App\SummonService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\ChatFavoritesService.cs"><Link>App\ChatFavoritesService.cs</Link></Compile>
-        <Compile Include="..\HMWT_MUI\Services\UpdateService.cs"><Link>App\UpdateService.cs</Link></Compile>
+        <Compile Include="..\HMWT_MUI\Models\AttackData.cs"><Link>App\Models\AttackData.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\AttackService.cs"><Link>App\AttackService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\SpellService.cs"><Link>App\SpellService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\CharacterPackService.cs"><Link>App\CharacterPackService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\ShareService.cs"><Link>App\ShareService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\BestiaryPackService.cs"><Link>App\BestiaryPackService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\BestiaryService.cs"><Link>App\BestiaryService.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\ChatImageStore.cs"><Link>App\ChatImageStore.cs</Link></Compile>
+    <Compile Include="..\HMWT_MUI\Services\UpdateService.cs"><Link>App\UpdateService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\StickerService.cs"><Link>App\StickerService.cs</Link></Compile>
     <Compile Include="..\HMWT_MUI\Services\DataPackService.cs"><Link>App\DataPackService.cs</Link></Compile>
 <Compile Include="..\HMWT_MUI\Services\ChatFileStore.cs"><Link>App\ChatFileStore.cs</Link></Compile>

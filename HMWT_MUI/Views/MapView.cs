@@ -292,6 +292,14 @@ namespace HMWT_MUI.Views
         private DateTime _lastRotatePush = DateTime.MinValue;
         private const double RotateSpeed = 75;   // градусов в секунду
         private readonly TextBlock _status = new TextBlock();
+
+        private Window _hotkeyWindow;
+        private bool _hotkeysAttached;
+
+        // Плашка загрузки карты в правом верхнем углу полотна
+        private Border _mapLoadPill;
+        private TextBlock _mapLoadText;
+        private ProgressBar _mapLoadBar;
         private readonly ComboBox _sceneCombo = DmUiKit.Combo(new[] { "—" }, "—", false, 170);
         private readonly TextBox _cellField = DmUiKit.Field("70", 58, "Клетка, px");
         private readonly Slider _cellSlider = new Slider { Width = 110, Minimum = 20, Maximum = 200, TickFrequency = 5, IsSnapToTickEnabled = true };
@@ -317,6 +325,98 @@ namespace HMWT_MUI.Views
         private readonly TranslateTransform _shift = new TranslateTransform(0, 0);
 
         private List<MapSceneData> _scenes = new List<MapSceneData>();
+
+        /// <summary>Ключ настройки «последняя открытая сцена» для персонажа.</summary>
+        private string LastSceneKey => "Map_LastScene_" + _characterId;
+
+        private int LoadLastSceneId()
+        {
+            try
+            {
+                string value = DatabaseHelper.GetSetting(LastSceneKey, "");
+                return int.TryParse(value, out int id) ? id : 0;
+            }
+            catch { return 0; }
+        }
+
+        private void SaveLastSceneId(int sceneId)
+        {
+            try
+            {
+                if (sceneId > 0)
+                    DatabaseHelper.SaveSetting(LastSceneKey, sceneId.ToString());
+            }
+            catch { }
+        }
+
+        /// <summary>Плашка «карта загружается» поверх полотна.</summary>
+        /// <summary>
+        /// Горячие клавиши карты: G — сетка, T — туман, F — вписать карту.
+        /// Не срабатывают, пока фокус в поле ввода.
+        /// </summary>
+        private void MapHotkeys(bool attach)
+        {
+            try
+            {
+                if (attach == _hotkeysAttached) return;
+                _hotkeysAttached = attach;
+                _hotkeyWindow = Window.GetWindow(this);
+                if (_hotkeyWindow == null) return;
+
+                if (attach) _hotkeyWindow.PreviewKeyDown += OnMapHotkey;
+                else _hotkeyWindow.PreviewKeyDown -= OnMapHotkey;
+            }
+            catch { }
+        }
+
+        private void OnMapHotkey(object sender, KeyEventArgs e)
+        {
+            if (!IsVisible) return;
+
+            if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase) return;
+            if (Keyboard.FocusedElement is ComboBox) return;
+
+            switch (e.Key)
+            {
+                case Key.G:
+                    if (_gridCheck != null && _gridCheck.IsEnabled)
+                    {
+                        _gridCheck.IsChecked = !(_gridCheck.IsChecked == true);
+                        e.Handled = true;
+                    }
+                    break;
+
+                case Key.T:
+                    if (_fogCheck != null && _fogCheck.IsEnabled)
+                    {
+                        _fogCheck.IsChecked = !(_fogCheck.IsChecked == true);
+                        e.Handled = true;
+                    }
+                    break;
+
+                case Key.F:
+                    FitToWindow();
+                    e.Handled = true;
+                    break;
+            }
+        }
+
+        private void ShowMapLoading(bool show, string text, int percent = -1)
+        {
+            if (_mapLoadPill == null) return;
+
+            _mapLoadPill.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) return;
+
+            if (_mapLoadText != null && !string.IsNullOrWhiteSpace(text))
+                _mapLoadText.Text = text;
+
+            if (_mapLoadBar != null)
+            {
+                _mapLoadBar.Visibility = percent >= 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (percent >= 0) _mapLoadBar.Value = Math.Max(0, Math.Min(100, percent));
+            }
+        }
         private MapSceneData _scene;
         private Dictionary<int, (EncounterData Encounter, CombatantData Combatant)> _combatants =
             new Dictionary<int, (EncounterData, CombatantData)>();
@@ -335,6 +435,9 @@ namespace HMWT_MUI.Views
 
         public MapView(int characterId)
         {
+            // Подписку на клавиши вешаем на окно после загрузки
+            Loaded += (s, e) => MapHotkeys(attach: true);
+            Unloaded += (s, e) => MapHotkeys(attach: false);
             _characterId = characterId;
 
             Focusable = true;
@@ -613,7 +716,7 @@ namespace HMWT_MUI.Views
                     return;
                 }
 
-                int keepId = _scene?.Id ?? 0;
+                int keepId = _scene?.Id ?? LoadLastSceneId();
                 _scenes = MapService.LoadScenes(_characterId);
 
                 if (_scenes.Count == 0 && _isDm)

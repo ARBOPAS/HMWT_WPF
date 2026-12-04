@@ -12,8 +12,13 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
@@ -22,9 +27,16 @@
             <Button Grid.Column="1" x:Name="btnNewPack" Content="+ пак" Height="30" Margin="6,0,0,0"
                     Style="{StaticResource GhostBtn}" Padding="10,0" Click="BtnNewPack_Click"
                     ToolTip="Создать новый пак"/>
-            <Button Grid.Column="2" x:Name="btnDeletePack" Content="удалить" Height="30" Margin="6,0,0,0"
+            <Button Grid.Column="2" x:Name="btnRenamePack" Content="✎" Width="32" Height="30" Margin="6,0,0,0"
+                    Style="{StaticResource GhostBtn}" Click="BtnRenamePack_Click"
+                    ToolTip="Переименовать пак"/>
+            <Button Grid.Column="3" x:Name="btnDeletePack" Content="удалить" Height="30" Margin="6,0,0,0"
                     Style="{StaticResource GhostBtn}" Padding="8,0" Click="BtnDeletePack_Click"
                     ToolTip="Удалить пак вместе со стикерами"/>
+
+            <TextBox Grid.Row="1" Grid.ColumnSpan="4" x:Name="txtSearch" Height="30" Margin="0,8,0,0"
+                     Style="{StaticResource TextField}" ToolTip="Поиск по имени стикера"
+                     TextChanged="TxtSearch_TextChanged"/>
         </Grid>
 
         <!-- Сетку рисует WebView2: так webp и webm из Telegram видны и играются -->

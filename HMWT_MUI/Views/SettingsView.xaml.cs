@@ -29,6 +29,217 @@ namespace HMWT_MUI.Views
             _ready = true;
         }
 
+        /// <summary>Список персонажей для экспорта в «Данных».</summary>
+        private void FillDataCharacters()
+        {
+            try
+            {
+                cbDataCharacter.Items.Clear();
+                var table = DatabaseHelper.GetAllCharacters();
+                foreach (System.Data.DataRow row in table.Rows)
+                {
+                    cbDataCharacter.Items.Add(new ComboBoxItem
+                    {
+                        Content = row["name"]?.ToString() ?? "Персонаж",
+                        Tag = row["id_character"]
+                    });
+                }
+
+                if (cbDataCharacter.Items.Count > 0) cbDataCharacter.SelectedIndex = 0;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Настройки] список персонажей: {ex.Message}");
+            }
+        }
+
+        private int SelectedDataCharacterId()
+        {
+            return cbDataCharacter.SelectedItem is ComboBoxItem item &&
+                   int.TryParse(item.Tag?.ToString(), out int id)
+                ? id
+                : 0;
+        }
+
+        private void SetDataHint(string text)
+        {
+            txtDataHint.Text = text ?? "";
+        }
+
+        private void BtnExportCharacterData_Click(object sender, RoutedEventArgs e)
+        {
+            int id = SelectedDataCharacterId();
+            if (id <= 0)
+            {
+                SetDataHint("Сначала выберите персонажа.");
+                return;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Экспорт персонажа",
+                Filter = "Пакет персонажа (*.hmwtpack)|*.hmwtpack",
+                FileName = "Персонаж.hmwtpack"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            bool ok = CharacterPackService.Export(dialog.FileName, id, out string error);
+            SetDataHint(ok ? "Персонаж сохранён: " + dialog.FileName : "Ошибка экспорта: " + error);
+        }
+
+        private void BtnImportCharacterData_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Импорт персонажа",
+                Filter = "Пакет персонажа (*.hmwtpack)|*.hmwtpack|Все файлы (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            bool ok = CharacterPackService.Import(dialog.FileName, out int newId, out string name, out string error);
+            if (ok) FillDataCharacters();
+
+            SetDataHint(ok
+                ? $"Импортирован персонаж «{name}» (id {newId})."
+                : "Ошибка импорта: " + error);
+        }
+
+        private void BtnExportCatalogs_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Экспорт предметов и заклинаний",
+                Filter = "Пакет справочника (*.hmwtpack)|*.hmwtpack",
+                FileName = "Справочник.hmwtpack"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            var manifest = ShareService.Export(dialog.FileName, out string error);
+            SetDataHint(error.Length > 0
+                ? "Ошибка экспорта: " + error
+                : $"Сохранено: предметов {manifest?.Items?.Count ?? 0}, заклинаний {manifest?.Spells?.Count ?? 0}.");
+        }
+
+        private void BtnImportCatalogs_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Импорт справочника",
+                Filter = "Пакет справочника (*.hmwtpack)|*.hmwtpack|Все файлы (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            var result = ShareService.Import(dialog.FileName, SelectedDataCharacterId());
+            SetDataHint(result == null ? "Импорт не удался." : "Справочник импортирован.");
+        }
+
+        private void BtnExportBestiary_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Экспорт бестиария",
+                Filter = "Пакет бестиария (*.hmwtpack)|*.hmwtpack",
+                FileName = "Бестиарий.hmwtpack"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            bool ok = BestiaryPackService.Export(dialog.FileName, BestiaryService.LoadAll(),
+                "Бестиарий", "HMWT", out int images, out string error);
+            SetDataHint(ok ? $"Бестиарий сохранён, картинок: {images}." : "Ошибка экспорта: " + error);
+        }
+
+        private void BtnImportBestiary_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Импорт бестиария",
+                Filter = "Пакет бестиария (*.hmwtpack)|*.hmwtpack|Все файлы (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            bool ok = BestiaryPackService.Import(dialog.FileName, out int added, out int skipped, out string error);
+            SetDataHint(ok
+                ? $"Добавлено существ: {added}, пропущено: {skipped}."
+                : "Ошибка импорта: " + error);
+        }
+
+        private void BtnExportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Экспорт всех данных",
+                Filter = "Данные HMWT (*.hmwtpack)|*.hmwtpack",
+                FileName = $"HMWT_данные_{DateTime.Now:yyyy-MM-dd}.hmwtpack"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            try
+            {
+                int files = DataPackService.Export(dialog.FileName);
+                SetDataHint($"Готово: {files} файлов в пакете.");
+            }
+            catch (Exception ex)
+            {
+                SetDataHint("Ошибка экспорта: " + ex.Message);
+            }
+        }
+
+        private void BtnImportAllData_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Импорт всех данных",
+                Filter = "Данные HMWT (*.hmwtpack)|*.hmwtpack|Архив ZIP (*.zip)|*.zip|Все файлы (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+            if (!Windows.MessageDialog.Confirm(Window.GetWindow(this),
+                    "Данные из пакета заменят текущие: базу, карты, фото, токены и комнаты.\n" +
+                    "Текущая база будет сохранена в Backups. Продолжить?",
+                    "Импорт данных", "Импортировать", "Отмена", true))
+                return;
+
+            try
+            {
+                int files = DataPackService.StageImport(dialog.FileName);
+                SetDataHint($"Пакет распакован: {files} файлов. Данные применятся при следующем запуске.");
+
+                if (Windows.MessageDialog.Confirm(Window.GetWindow(this),
+                        "Применить сейчас? Приложение перезапустится.",
+                        "Импорт данных", "Перезапустить", "Позже", false))
+                {
+                    string exe = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+                    if (!string.IsNullOrEmpty(exe)) Process.Start(exe);
+                    Application.Current.Shutdown();
+                }
+            }
+            catch (Exception ex)
+            {
+                SetDataHint("Ошибка импорта: " + ex.Message);
+            }
+        }
+
+        private void BtnOpenDataFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppPaths.Root);
+                Process.Start(new ProcessStartInfo("explorer.exe", AppPaths.Root) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                SetDataHint("Не удалось открыть папку: " + ex.Message);
+            }
+        }
+
         private void LoadCurrentValues()
         {
             int percent = UiScaleManager.CurrentPercent;
@@ -54,6 +265,8 @@ namespace HMWT_MUI.Views
             txtSrdHint.Text = $"Сейчас в базе: предметов {SrdItemImporter.GetCount()}, " +
                               $"заклинаний {SpellJsonImporter.GetCount()}, " +
                               $"разделов справочника {SrdImportService.GetCategories().Count}.";
+
+            FillDataCharacters();
         }
 
         /// <summary>

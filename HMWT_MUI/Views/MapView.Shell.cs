@@ -480,6 +480,47 @@ namespace HMWT_MUI.Views
             viewportHost.Children.Add(_pingLayer);
             viewportHost.Children.Add(_webMap);
 
+            // Индикатор загрузки карты: правый верхний угол полотна,
+            // не перекрывает центр и подсказки внизу
+            _mapLoadText = new TextBlock
+            {
+                Text = "Карта загружается…",
+                FontSize = 11,
+                Foreground = DmUiKit.B("Ink")
+            };
+
+            _mapLoadBar = new ProgressBar
+            {
+                Height = 3,
+                Minimum = 0,
+                Maximum = 100,
+                Margin = new Thickness(0, 5, 0, 0),
+                Foreground = DmUiKit.B("Accent"),
+                Background = DmUiKit.B("PanelHi"),
+                BorderThickness = new Thickness(0),
+                Visibility = Visibility.Collapsed
+            };
+
+            var loadStack = new StackPanel();
+            loadStack.Children.Add(_mapLoadText);
+            loadStack.Children.Add(_mapLoadBar);
+
+            _mapLoadPill = new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(12),
+                Padding = new Thickness(10, 6, 10, 6),
+                CornerRadius = new CornerRadius(8),
+                Background = DmUiKit.B("Panel"),
+                BorderBrush = DmUiKit.B("AccentDim"),
+                BorderThickness = new Thickness(1),
+                Visibility = Visibility.Collapsed,
+                Child = loadStack
+            };
+            Panel.SetZIndex(_mapLoadPill, 90);
+            viewportHost.Children.Add(_mapLoadPill);
+
             _blindfoldOverlay = new Border
             {
                 Background = DmUiKit.B("Void"),

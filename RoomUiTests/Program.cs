@@ -420,6 +420,7 @@ namespace HMWT_MUI.RoomUiTests
             CheckScenesWindowSearch();
             CheckSummonCard();
             CheckChatFilesAndFavorites();
+            CheckChatImageStore();
             CheckLootGenerator();
             CheckPaletteContrast();
             CheckStorageLocation();
@@ -5131,6 +5132,47 @@ namespace HMWT_MUI.RoomUiTests
             Check("новая версия определяется", UpdateService.IsNewer("v1.3.25.0", "1.3.24.0"));
             Check("та же версия не считается новой", !UpdateService.IsNewer("v1.3.24.0", "1.3.24.0"));
             Check("старая версия не считается новой", !UpdateService.IsNewer("v1.3.23.0", "1.3.24.0"));
+        }
+
+        #endregion
+
+        #region === КАРТИНКИ ЧАТА НА ДИСКЕ ===
+
+        /// <summary>
+        /// Картинки чата лежат рядом с комнатой: история переживает перезапуск,
+        /// а новые участники получают их по id, а не из памяти.
+        /// </summary>
+        private static void CheckChatImageStore()
+        {
+            string roomId = "img-check-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            try
+            {
+                byte[] png = Convert.FromBase64String(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+                string saved = ChatImageStore.Save(roomId, "abc123", ".png", png);
+                Check("картинка чата сохраняется на диск", saved != null && File.Exists(saved));
+
+                string found = ChatImageStore.Resolve(roomId, "abc123", ".png");
+                Check("картинка находится по id и расширению",
+                    found != null && File.ReadAllBytes(found).Length == png.Length);
+
+                string noExt = ChatImageStore.Resolve(roomId, "abc123", "");
+                Check("картинка находится без расширения", noExt != null);
+            }
+            catch (Exception ex)
+            {
+                Check("картинки чата: без исключений", false, ex.Message);
+            }
+            finally
+            {
+                try
+                {
+                    string dir = Path.Combine(AppPaths.Root, "Rooms", roomId);
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                }
+                catch { }
+            }
         }
 
         #endregion

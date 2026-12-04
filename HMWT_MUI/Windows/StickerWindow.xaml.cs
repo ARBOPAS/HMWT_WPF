@@ -26,6 +26,23 @@ namespace HMWT_MUI.Windows
             if (e.ChangedButton == MouseButton.Left) DragMove();
         }
 
+        private void Window_Drop(object sender, DragEventArgs e)
+        {
+            try
+            {
+                if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+
+                var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+                if (files == null || files.Length == 0) return;
+
+                Panel.AddDroppedFiles(files);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[StickerWindow] drop: {ex.Message}");
+            }
+        }
+
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

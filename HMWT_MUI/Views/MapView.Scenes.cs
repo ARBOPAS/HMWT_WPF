@@ -59,6 +59,7 @@ namespace HMWT_MUI.Views
                 _mapImage.Width = 0;
                 _mapImage.Height = 0;
                 _status.Text = "Мастер прислал карту, ждём картинку…";
+                ShowMapLoading(true, "Карта загружается…", 0);
             }
             else
             {
@@ -276,6 +277,9 @@ namespace HMWT_MUI.Views
             _status.Text = _waitImagePercent >= 100
                 ? "Карта скачана, распаковываем…"
                 : $"Мастер прислал карту, качаем {_waitImagePercent}%…";
+
+            ShowMapLoading(_waitImagePercent < 100,
+                $"Карта: {_waitImagePercent}%", _waitImagePercent);
         }
 
         private void OnMapImageReady(string hash, string path)
@@ -299,6 +303,7 @@ namespace HMWT_MUI.Views
             {
                 _waitImageSince = DateTime.MinValue;
                 _waitImagePercent = 100;
+                ShowMapLoading(false, "");
                 LoadImageFromFile(path);
                 ApplyOrientation();
                 _status.Text = $"{_scene.Name}: {_scene.WidthPx}×{_scene.HeightPx}, жетонов {_scene.Tokens.Count}";
@@ -318,6 +323,7 @@ namespace HMWT_MUI.Views
             {
                 ClearMeasure();
                 _scene = MapService.LoadScene(scene.Id) ?? scene;
+                if (!_remote) SaveLastSceneId(_scene.Id);
                 _gridCheck.IsChecked = _scene.GridOn;
                 _snapCheck.IsChecked = _scene.SnapToGrid;
                 _cellField.Text = ((int)Math.Round(_scene.GridPx <= 4 ? 70 : _scene.GridPx)).ToString();

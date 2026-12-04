@@ -456,18 +456,7 @@
                 <!-- Перенос листа: файл .hmwtpack можно открыть на другой установке -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Button x:Name="btnExportCharacter" Style="{StaticResource HeaderMiniBtn}"
-                            Margin="0,0,8,0" Padding="10,3" FontSize="11"
-                            ToolTip="Сохранить персонажа в файл .hmwtpack"
-                            Click="BtnExportCharacter_Click">
-                        <TextBlock Text="Экспорт персонажа"/>
-                    </Button>
-                    <Button x:Name="btnImportCharacter" Style="{StaticResource HeaderMiniBtn}"
-                            Padding="10,3" FontSize="11"
-                            ToolTip="Добавить персонажа из файла .hmwtpack"
-                            Click="BtnImportCharacter_Click">
-                        <TextBlock Text="Импорт персонажа"/>
-                    </Button>
+                    
                 </StackPanel>
 
                 <!-- Отряд: точка показывает состояние, кнопка ведёт во вкладку.

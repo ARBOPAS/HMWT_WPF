@@ -319,18 +319,57 @@ video.image.sticker { max-width: 250px; max-height: 250px; margin-top: 6px; }
                padding: 0; font-size: 11.5px; text-decoration: underline; }
   .file-link:hover { color: #D9A94E; }
   .empty { color: #9C94A8; text-align: center; padding: 14px 8px; }
+  #toBottom { position: fixed; right: 18px; bottom: 14px; width: 34px; height: 34px;
+              border-radius: 17px; border: 1px solid #D9A94E; background: #1C1924;
+              color: #D9A94E; font-size: 17px; cursor: pointer; display: none;
+              align-items: center; justify-content: center; z-index: 20;
+              box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  #toBottom:hover { background: #282334; }
+  #toBottom .badge { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px;
+                     padding: 0 4px; border-radius: 8px; background: #D06A5E; color: #fff;
+                     font-size: 10px; line-height: 16px; text-align: center; display: none; }
 </style></head>
 <body><div id=""feed""></div><div id=""bottom""></div>
+<button id=""toBottom"" title=""Прокрутить вниз"">↓<span class=""badge""></span></button>
 <script>
 const feed = document.getElementById('feed');
 const bottom = document.getElementById('bottom');
+const toBottom = document.getElementById('toBottom');
+const badge = toBottom.querySelector('.badge');
 let autoScroll = true;
+let unread = 0;
 
 function atBottom() {
   const el = document.scrollingElement || document.documentElement;
   return (el.scrollTop + window.innerHeight) >= (el.scrollHeight - 40);
 }
-document.addEventListener('scroll', () => { autoScroll = atBottom(); }, { passive: true });
+
+function refreshToBottom() {
+  const el = document.scrollingElement || document.documentElement;
+  const far = (el.scrollHeight - el.scrollTop - window.innerHeight) > 220;
+  toBottom.style.display = far ? 'flex' : 'none';
+
+  if (unread > 0) {
+    badge.style.display = 'block';
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+document.addEventListener('scroll', () => {
+  autoScroll = atBottom();
+  if (autoScroll) unread = 0;
+  refreshToBottom();
+}, { passive: true });
+
+toBottom.addEventListener('click', () => {
+  autoScroll = true;
+  unread = 0;
+  refreshToBottom();
+  try { bottom.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
+  catch (_) { window.scrollTo(0, document.body.scrollHeight); }
+});
 
 // Прокрутка вниз после добавления записи. requestAnimationFrame нужен,
 // чтобы браузер успел пересчитать высоту: иначе последний бросок
@@ -389,7 +428,7 @@ function rowFor(e) {
     if (e.kind === 3 && e.image) {
       row.appendChild(makeImage(e.image, e.ext, e.name, e.sticker));
     } else if (e.kind === 3) {
-      row.appendChild(el('div', 'missing', 'Картинка недоступна в истории'));
+      row.appendChild(el('div', 'missing', 'Картинка загружается…'));
     } else if (e.kind === 4 && e.fileId) {
       row.appendChild(makeFileCard(e));
     }
@@ -508,25 +547,47 @@ function updateImage(m) {
   if (!m || !m.id) return;
   const row = feed.querySelector('[data-image-id=""' + m.id + '""]');
   if (!row) return;
+
+  const ext = (m.ext || '.png').replace('.', '').toLowerCase();
+  const isVideo = ext === 'webm' || ext === 'mp4';
+  const missing = row.querySelector('.missing');
+  if (missing) missing.remove();
+
+  if (isVideo) {
+    let video = row.querySelector('video.image');
+    if (!video) {
+      video = document.createElement('video');
+      video.className = 'image';
+      video.autoplay = true;
+      video.loop = true;
+      video.muted = true;
+      video.setAttribute('playsinline', '');
+      row.appendChild(video);
+    }
+    video.src = 'data:video/' + ext + ';base64,' + m.image;
+    return;
+  }
+
   let img = row.querySelector('img.image');
   if (!img) {
     img = document.createElement('img');
     img.className = 'image';
     row.appendChild(img);
-    const missing = row.querySelector('.missing');
-    if (missing) missing.remove();
   }
-  const ext = (m.ext || '.png').replace('.', '');
   img.src = 'data:image/' + (ext === 'jpg' ? 'jpeg' : ext) + ';base64,' + m.image;
   img.addEventListener('load', () => scrollToBottom());
 }
 function append(entries) {
   for (const e of entries) feed.appendChild(rowFor(e));
-  scrollToBottom();
+
+  if (autoScroll) scrollToBottom();
+  else { unread += entries.length; refreshToBottom(); }
 }
 function render(entries) {
   feed.innerHTML = '';
   autoScroll = true;
+  unread = 0;
+  refreshToBottom();
   if (!entries.length) {
     feed.appendChild(el('div', 'empty', 'Лента пуста. Броски и сообщения появятся здесь.'));
     return;

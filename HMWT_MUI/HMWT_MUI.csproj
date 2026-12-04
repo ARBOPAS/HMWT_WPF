@@ -251,6 +251,7 @@
     <Compile Include="Controls\StickerPanel.xaml.cs">
       <DependentUpon>StickerPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Services\ChatImageStore.cs" />
     <Compile Include="Services\UpdateService.cs" />
     <Compile Include="Services\StickerService.cs" />
     <Compile Include="Controls\AudioHost.xaml.cs">

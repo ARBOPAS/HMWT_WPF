@@ -1229,13 +1229,27 @@ namespace HMWT_MUI.Net
                                                   string.Equals(e.ImageId, request.ImageId, StringComparison.Ordinal));
             }
 
-            if (entry == null || string.IsNullOrEmpty(entry.ImageBase64)) return;
+            string base64 = entry?.ImageBase64;
+            string extension = entry?.ImageExtension ?? "";
+
+            // После перезапуска в памяти только описание — байты берём с диска
+            if (string.IsNullOrEmpty(base64))
+            {
+                string path = ChatImageStore.Resolve(_roomId, request.ImageId, extension);
+                if (!string.IsNullOrEmpty(path))
+                {
+                    try { base64 = Convert.ToBase64String(File.ReadAllBytes(path)); }
+                    catch { }
+                }
+            }
+
+            if (string.IsNullOrEmpty(base64)) return;
 
             _ = SendSafeAsync(conn, new NetMessage(MsgType.ChatImageResponse, new ChatImageResponse
             {
-                ImageId = entry.ImageId,
-                ImageBase64 = entry.ImageBase64,
-                ImageExtension = entry.ImageExtension
+                ImageId = request.ImageId,
+                ImageBase64 = base64,
+                ImageExtension = extension
             }));
         }
 
@@ -2768,6 +2782,21 @@ namespace HMWT_MUI.Net
             // отправки сообщения, и чат «тормозил» на каждом сообщении.
             string roomId = _roomId;
             _ = System.Threading.Tasks.Task.Run(() => RoomStore.AppendFeed(roomId, entry));
+
+            // Картинку кладём файлом рядом с комнатой: иначе история теряла её
+            // после перезапуска, а новый участник видел «картинка недоступна»
+            if (entry.Kind == FeedKind.Image &&
+                !string.IsNullOrWhiteSpace(entry.ImageBase64) &&
+                !string.IsNullOrWhiteSpace(entry.ImageId))
+            {
+                string imageId = entry.ImageId, ext = entry.ImageExtension;
+                string b64 = entry.ImageBase64;
+                _ = System.Threading.Tasks.Task.Run(() =>
+                {
+                    try { ChatImageStore.Save(roomId, imageId, ext, Convert.FromBase64String(b64)); }
+                    catch { }
+                });
+            }
 
             Events?.FeedAdded?.Invoke(entry);
             return entry;

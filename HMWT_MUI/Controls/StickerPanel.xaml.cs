@@ -276,6 +276,8 @@ window.chrome.webview.addEventListener('message', (e) => {
     build(m.packs || [], m.select || '');
   } else if (m.type === 'select') {
     show(m.name || '');
+  } else if (m.type === 'filter') {
+    filterTiles(m.text || '');
   }
 });
 
@@ -300,6 +302,7 @@ function build(packs, select) {
       tile.className = 'tile';
       tile.title = it.name || '';
       tile.dataset.path = it.path;
+      tile.dataset.name = it.name || '';
 
       if (it.video) {
         const v = document.createElement('video');
@@ -353,6 +356,14 @@ function show(name) {
   }
 }
 
+function filterTiles(text) {
+  const q = (text || '').toLowerCase().trim();
+  document.querySelectorAll('.tile').forEach((tile) => {
+    const name = (tile.dataset.name || '').toLowerCase();
+    tile.style.display = (!q || name.indexOf(q) >= 0) ? '' : 'none';
+  });
+}
+
 function hideMenu() { menu.style.display = 'none'; }
 document.addEventListener('click', hideMenu);
 document.getElementById('del').addEventListener('click', (e) => {
@@ -385,6 +396,72 @@ window.chrome.webview.postMessage({ type: 'ready' });
 
             Reload();
             cbPack.SelectedItem = created;
+        }
+
+        private void BtnRenamePack_Click(object sender, RoutedEventArgs e)
+        {
+            string pack = CurrentPack;
+            if (string.IsNullOrWhiteSpace(pack)) return;
+
+            string name = Windows.NotePromptWindow.AskText(Window.GetWindow(this),
+                "Стикеры", "Новое имя пака", pack);
+            if (string.IsNullOrWhiteSpace(name)) return;
+
+            if (!StickerService.RenamePack(pack, name.Trim(), out string error))
+            {
+                SetStatus("Не удалось переименовать: " + error);
+                return;
+            }
+
+            Reload();
+            SetStatus($"Пак переименован: {name.Trim()}.");
+        }
+
+        private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_webReady || Web.CoreWebView2 == null) return;
+
+            try
+            {
+                string json = JsonSerializer.Serialize(new { type = "filter", text = txtSearch.Text ?? "" }, JsonOptions);
+                Web.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch { }
+        }
+
+        /// <summary>Файлы, брошенные в окно стикеров, добавляем в текущий пак.</summary>
+        public int AddDroppedFiles(IEnumerable<string> files)
+        {
+            if (files == null) return 0;
+
+            int added = 0;
+            foreach (string file in files)
+            {
+                try
+                {
+                    if (Directory.Exists(file))
+                    {
+                        added += StickerService.ImportFolder(file);
+                        continue;
+                    }
+
+                    string ext = Path.GetExtension(file).ToLowerInvariant();
+                    if (!new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".webm" }.Contains(ext)) continue;
+                    if (StickerService.AddSticker(CurrentPack, file) != null) added++;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Stickers] drop {file}: {ex.Message}");
+                }
+            }
+
+            if (added > 0)
+            {
+                Reload();
+                SetStatus($"Добавлено стикеров: {added}.");
+            }
+
+            return added;
         }
 
         private void BtnDeletePack_Click(object sender, RoutedEventArgs e)

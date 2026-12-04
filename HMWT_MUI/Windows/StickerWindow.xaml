@@ -6,7 +6,7 @@
         Title="Стикеры" Width="900" Height="720" MinWidth="640" MinHeight="500"
         WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource B.Void}" UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display">
+        TextOptions.TextFormattingMode="Display" AllowDrop="True" Drop="Window_Drop">
 
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7"
