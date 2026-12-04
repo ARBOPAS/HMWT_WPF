@@ -1276,7 +1276,28 @@ namespace HMWT_MUI.Net
         /// <summary>Просит у ведущего картинку из истории, которой нет у клиента.</summary>
         public void RequestChatImage(string imageId)
         {
-            if (!IsActive || IsHost || string.IsNullOrWhiteSpace(imageId)) return;
+            if (!IsActive || string.IsNullOrWhiteSpace(imageId)) return;
+
+            // У ведущего нет клиента, к которому можно обратиться: после
+            // перезапуска картинки в памяти нет, читаем их прямо с диска.
+            if (IsHost)
+            {
+                try
+                {
+                    string path = Services.ChatImageStore.Resolve(RoomId, imageId, "");
+                    if (path == null) return;
+
+                    string base64 = Convert.ToBase64String(File.ReadAllBytes(path));
+                    string ext = Path.GetExtension(path);
+                    ChatImageReceived?.Invoke(imageId, base64, ext);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[RoomSession] картинка с диска: {ex.Message}");
+                }
+                return;
+            }
+
             if (_client == null || !_client.IsConnected) return;
             _ = _client.RequestChatImageAsync(imageId);
         }

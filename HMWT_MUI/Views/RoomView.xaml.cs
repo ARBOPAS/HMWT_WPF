@@ -188,6 +188,14 @@ namespace HMWT_MUI.Views
             _session.SnapshotReceived += OnSnapshotReceived;
             _session.PeerDeparted += OnPeerDeparted;
             _session.PhotoUpdated += OnPhotoUpdated;
+            // Окна стикеров/гифок не должны висеть поверх других вкладок
+            IsVisibleChanged += (s, e) =>
+            {
+                if (IsVisible) return;
+                try { _stickerWindow?.Close(); } catch { }
+                try { _gifWindow?.Close(); } catch { }
+            };
+
             _session.ChatImageReceived += OnChatImageReceived;
             _session.TradeReceived += OnTradeReceived;
             if (_session.PendingTradeOffer != null)
@@ -1950,7 +1958,15 @@ namespace HMWT_MUI.Views
                     byte[] bytes = File.ReadAllBytes(path);
                     string caption = txtChatInput.Text ?? "";
 
-                    if (_session.PublishChatFile(caption, bytes, info.Name))
+                    string ext = System.IO.Path.GetExtension(info.Name).ToLowerInvariant();
+                    bool image = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp";
+                    bool asImage = image && chkSendAsImage.IsChecked == true;
+
+                    bool ok = asImage
+                        ? _session.PublishChatImage(caption, bytes, ext, info.Name)
+                        : _session.PublishChatFile(caption, bytes, info.Name);
+
+                    if (ok)
                     {
                         sent++;
                         if (sent == 1) txtChatInput.Clear();

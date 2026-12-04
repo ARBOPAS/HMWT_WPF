@@ -463,9 +463,39 @@ namespace HMWT_MUI.Views
             // что уже разведано. Раньше у игрока плёнка вырезала только текущий
             // обзор, а разведанное закрывал второй чёрный слой — поэтому карта
             // у клиента оставалась чёрной, хотя хост видел её целиком.
-            _fog.Data = known.Children.Count == 0
-                ? (Geometry)outer
-                : new CombinedGeometry(GeometryCombineMode.Exclude, outer, known);
+            // CombinedGeometry с битой/огромной геометрией валит WPF
+            // COMException прямо в Measure. Фильтруем по границам и
+            // подстраховываемся: лучше показать сплошной туман, чем упасть.
+            try
+            {
+                var safe = new GeometryGroup { FillRule = FillRule.Nonzero };
+                foreach (var child in known.Children)
+                {
+                    try
+                    {
+                        Rect bounds = child.Bounds;
+                        if (double.IsNaN(bounds.Width) || double.IsNaN(bounds.Height) ||
+                            double.IsInfinity(bounds.Width) || double.IsInfinity(bounds.Height) ||
+                            bounds.Width <= 0 || bounds.Height <= 0)
+                            continue;
+
+                        safe.Children.Add(child);
+                    }
+                    catch { }
+                }
+
+                Geometry fogGeometry = safe.Children.Count == 0
+                    ? (Geometry)outer
+                    : new CombinedGeometry(GeometryCombineMode.Exclude, outer, safe);
+
+                try { fogGeometry.Freeze(); } catch { }
+                _fog.Data = fogGeometry;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MapView] туман: {ex.Message}");
+                _fog.Data = outer;
+            }
 
             // Второй слой больше не нужен: всё «неизвестное» уже закрыто выше.
             // Оставляем его пустым, чтобы не двоить заливку.

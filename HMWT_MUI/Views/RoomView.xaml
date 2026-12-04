@@ -282,6 +282,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- Достаточная высота для текста: 36 пикселей не хватало, и вводимое
                      сообщение не отображалось. MinWidth у кнопки не даёт ей сжаться
@@ -308,6 +309,10 @@
                         ToolTip="Прикрепить файл: документы, картинки, архивы — любой файл"/>
                 <Button Grid.Column="5" x:Name="btnSendChat" Content="Отправить" Style="{StaticResource RoomActionBtn}"
                         Margin="8,0,0,0" MinWidth="120" MinHeight="46" Click="BtnSendChat_Click"/>
+                <CheckBox Grid.Column="6" x:Name="chkSendAsImage" Content="картинкой"
+                          IsChecked="True" Margin="10,0,0,0" VerticalAlignment="Center"
+                          FontSize="11" Foreground="{StaticResource B.Mute}"
+                          ToolTip="Картинки уходят изображением. Снимите галочку — уйдут файлом"/>
             </Grid>
         </Border>
 

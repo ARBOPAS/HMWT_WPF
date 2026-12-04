@@ -1238,7 +1238,11 @@ namespace HMWT_MUI.Net
                 string path = ChatImageStore.Resolve(_roomId, request.ImageId, extension);
                 if (!string.IsNullOrEmpty(path))
                 {
-                    try { base64 = Convert.ToBase64String(File.ReadAllBytes(path)); }
+                    try
+                    {
+                        base64 = Convert.ToBase64String(File.ReadAllBytes(path));
+                        extension = Path.GetExtension(path);
+                    }
                     catch { }
                 }
             }
