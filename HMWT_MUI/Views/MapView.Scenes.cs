@@ -352,6 +352,8 @@ namespace HMWT_MUI.Views
                     _mapImage.Height = 0;
                 }
 
+                ShowMapLoading(false, "");
+
                 // Размер берём из файла: если карту заменили снаружи, сцена не
                 // должна растягивать её до старого размера
                 if (path != null)

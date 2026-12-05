@@ -504,6 +504,18 @@ namespace HMWT_MUI.Views
 
             var loadStack = new StackPanel();
             loadStack.Children.Add(_mapLoadText);
+
+            _mapSpinner = new ProgressBar
+            {
+                IsIndeterminate = true,
+                Height = 3,
+                Margin = new Thickness(0, 5, 0, 0),
+                Foreground = DmUiKit.B("Accent"),
+                Background = DmUiKit.B("PanelHi"),
+                BorderThickness = new Thickness(0),
+                Visibility = Visibility.Collapsed
+            };
+            loadStack.Children.Add(_mapSpinner);
             loadStack.Children.Add(_mapLoadBar);
 
             _mapLoadPill = new Border

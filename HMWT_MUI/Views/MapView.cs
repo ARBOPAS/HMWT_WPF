@@ -318,6 +318,7 @@ namespace HMWT_MUI.Views
 
         // Плашка загрузки карты в правом верхнем углу полотна
         private Border _mapLoadPill;
+        private ProgressBar _mapSpinner;
         private StackPanel _mapTopBars;
         private TextBlock _mapLoadText;
         private ProgressBar _mapLoadBar;
@@ -437,6 +438,9 @@ namespace HMWT_MUI.Views
                 _mapLoadBar.Visibility = percent >= 0 ? Visibility.Visible : Visibility.Collapsed;
                 if (percent >= 0) _mapLoadBar.Value = Math.Max(0, Math.Min(100, percent));
             }
+
+            if (_mapSpinner != null)
+                _mapSpinner.Visibility = percent < 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         private MapSceneData _scene;
         private Dictionary<int, (EncounterData Encounter, CombatantData Combatant)> _combatants =
@@ -460,6 +464,19 @@ namespace HMWT_MUI.Views
             Loaded += (s, e) => MapHotkeys(attach: true);
             Unloaded += (s, e) => MapHotkeys(attach: false);
             _allMaps.Add(new WeakReference<MapView>(this));
+
+            // WebView2 — отдельное окно: при уходе с вкладки карты оно
+            // оставалось поверх чата и других вкладок. Гасим его вместе
+            // с видимостью вида.
+            IsVisibleChanged += (s, e) =>
+            {
+                try
+                {
+                    if (_webMap != null)
+                        _webMap.Visibility = IsVisible ? Visibility.Visible : Visibility.Collapsed;
+                }
+                catch { }
+            };
             _characterId = characterId;
 
             Focusable = true;
@@ -719,6 +736,7 @@ namespace HMWT_MUI.Views
         public void Refresh()
         {
             try { if (_mapTopBars != null) _mapTopBars.Visibility = Visibility.Visible; } catch { }
+            ShowMapLoading(true, "Загрузка карты…");
             try
             {
                 LoadCombatants();
