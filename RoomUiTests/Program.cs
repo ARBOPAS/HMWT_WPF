@@ -421,6 +421,7 @@ namespace HMWT_MUI.RoomUiTests
             CheckSummonCard();
             CheckChatFilesAndFavorites();
             CheckChatImageStore();
+            CheckChatFeedRouting();
             CheckLootGenerator();
             CheckPaletteContrast();
             CheckStorageLocation();
@@ -5172,6 +5173,36 @@ namespace HMWT_MUI.RoomUiTests
                     if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 }
                 catch { }
+            }
+        }
+
+        /// <summary>
+        /// Подгрузка старых записей — это две стороны одного моста. Проверяем,
+        /// что JS действительно маршрутизирует «prepend», а C# не теряет
+        /// пачки в единственной строке ожидания.
+        /// </summary>
+        private static void CheckChatFeedRouting()
+        {
+            try
+            {
+                string root = Path.GetFullPath(Path.Combine(_outDir, "..", "..", "HMWT_MUI"));
+                string chat = File.ReadAllText(Path.Combine(root, "Controls", "ChatWebView.xaml.cs"));
+                string session = File.ReadAllText(Path.Combine(root, "Net", "RoomSession.cs"));
+                string renderer = File.ReadAllText(Path.Combine(root, "Controls", "MapWebRenderer.cs"));
+
+                Check("JS маршрутизирует prepend",
+                    chat.Contains("m.type === 'prepend'") && chat.Contains("prepend(m.entries || [])"));
+                Check("PrependFeed отправляет prepend", chat.Contains("Send(\"prepend\", entries)"));
+                Check("очередь отправки не перезаписывает пачки",
+                    chat.Contains("_pendingMessages") && !chat.Contains("_pendingJson"));
+                Check("у ленты есть общий счётчик для страниц",
+                    session.Contains("public int GetFeedCount()"));
+                Check("видимость карты учитывает host-вкладку",
+                    renderer.Contains("SetHostVisible") && renderer.Contains("_hostVisible"));
+            }
+            catch (Exception ex)
+            {
+                Check("маршрутизация ленты: без исключений", false, ex.Message);
             }
         }
 

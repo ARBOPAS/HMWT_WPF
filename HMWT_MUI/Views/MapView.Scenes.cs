@@ -63,8 +63,9 @@ namespace HMWT_MUI.Views
             }
             else
             {
-                if (!string.Equals(path, _loadedImagePath, StringComparison.OrdinalIgnoreCase) ||
-                    _mapImage.Source == null)
+                if (!WebGlExpected &&
+                    (!string.Equals(path, _loadedImagePath, StringComparison.OrdinalIgnoreCase) ||
+                     _mapImage.Source == null))
                     LoadImageFromFile(path);
 
                 _status.Text = $"{_scene.Name}: {_scene.WidthPx}×{_scene.HeightPx}, жетонов {_scene.Tokens.Count}";
@@ -139,10 +140,13 @@ namespace HMWT_MUI.Views
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
                 bitmap.UriSource = new Uri(path);
 
+                // Нативный слой — только запасной: 2048 по длинной стороне
+                // достаточно, а PNG 6080×8800 в полном размере декодировался
+                // секундами и вешал первый кадр вкладки.
                 int longSide = Math.Max(_scene.WidthPx, _scene.HeightPx);
-                if (longSide > 4096)
+                if (longSide > 2048)
                 {
-                    double k = 4096.0 / longSide;
+                    double k = 2048.0 / longSide;
                     bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Round(_scene.WidthPx * k));
                 }
 
@@ -157,6 +161,32 @@ namespace HMWT_MUI.Views
             catch (Exception ex)
             {
                 Debug.WriteLine($"[MapView] картинка карты: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Догружает нативную картинку, если WebGL не поднялся. До этого
+        /// картинка не декодировалась вовсе — это и было главной причиной
+        /// долгого первого открытия вкладки.
+        /// </summary>
+        private void EnsureNativeMapImage()
+        {
+            try
+            {
+                if (_scene == null) return;
+
+                string path = _remote
+                    ? RemoteImagePath(_scene.ImageHash)
+                    : MapService.ResolveImagePath(_scene);
+
+                if (string.IsNullOrWhiteSpace(path)) return;
+                if (!string.Equals(path, _loadedImagePath, StringComparison.OrdinalIgnoreCase) ||
+                    _mapImage.Source == null)
+                    LoadImageFromFile(path);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MapView] нативная картинка: {ex.Message}");
             }
         }
 
@@ -304,7 +334,7 @@ namespace HMWT_MUI.Views
                 _waitImageSince = DateTime.MinValue;
                 _waitImagePercent = 100;
                 ShowMapLoading(false, "");
-                LoadImageFromFile(path);
+                if (!WebGlExpected) LoadImageFromFile(path);
                 ApplyOrientation();
                 _status.Text = $"{_scene.Name}: {_scene.WidthPx}×{_scene.HeightPx}, жетонов {_scene.Tokens.Count}";
                 return;
@@ -332,24 +362,18 @@ namespace HMWT_MUI.Views
                     Math.Min(_gridThicknessSlider.Maximum, _scene.GridThickness));
 
                 string path = MapService.ResolveImagePath(_scene);
-                if (path != null)
+                if (path != null && !WebGlExpected)
                 {
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.UriSource = new Uri(path);
-                    bitmap.EndInit();
-                    bitmap.Freeze();
-
-                    _mapImage.Source = bitmap;
-                    _mapImage.Width = _scene.WidthPx;
-                    _mapImage.Height = _scene.HeightPx;
+                    // Только для запасного WPF-слоя. При живом WebGL карту
+                    // рисует он, а декодирование PNG 6080×8800 здесь стоило
+                    // несколько секунд и подвешивало открытие вкладки.
+                    LoadImageFromFile(path);
                 }
                 else
                 {
                     _mapImage.Source = null;
-                    _mapImage.Width = 0;
-                    _mapImage.Height = 0;
+                    _mapImage.Width = _scene.WidthPx;
+                    _mapImage.Height = _scene.HeightPx;
                 }
 
                 ShowMapLoading(false, "");

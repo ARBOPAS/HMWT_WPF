@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Windows;
@@ -75,11 +76,25 @@ namespace HMWT_MUI.Controls
         private void UpdateVisibility()
         {
             Visibility = (_dialogDepth > 0 || _ownerOccluded) ? Visibility.Collapsed : Visibility.Visible;
+            ApplyWebVisibility();
+        }
+
+        /// <summary>
+        /// Прячет только внутренний WebView2. Вкладку могли не выгружать, а просто
+        /// скрыть: HWND WebView2 — отдельное окно и без этого остаётся поверх
+        /// соседней вкладки. Проверяем IsVisible, а не только флаги диалогов.
+        /// </summary>
+        private void ApplyWebVisibility()
+        {
+            if (Web == null) return;
+
+            bool show = IsVisible && _dialogDepth == 0 && !_ownerOccluded;
+            Web.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private CoreWebView2 _core;
         private bool _initStarted;
-        private string _pendingJson = "";
+        private readonly List<string> _pendingMessages = new List<string>();
         private readonly JsonSerializerOptions _json = new JsonSerializerOptions
         {
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -90,7 +105,13 @@ namespace HMWT_MUI.Controls
             InitializeComponent();
             Loaded += OnLoaded;
             Loaded += (s, e) => { if (!_live.Any(w => ReferenceEquals(w.Target, this))) _live.Add(new WeakReference(this)); };
-            Unloaded += (s, e) => { _live.RemoveAll(w => ReferenceEquals(w.Target, this)); };
+            IsVisibleChanged += (s, e) => ApplyWebVisibility();
+            Unloaded += (s, e) =>
+            {
+                _live.RemoveAll(w => ReferenceEquals(w.Target, this));
+                // Вкладку убрали из дерева: HWND не должен пережить её.
+                if (Web != null) Web.Visibility = Visibility.Collapsed;
+            };
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -127,7 +148,7 @@ namespace HMWT_MUI.Controls
                     if (_core != null) TrySendPending();
                 };
 
-                Web.Visibility = Visibility.Visible;
+                ApplyWebVisibility();
                 Fallback.Visibility = Visibility.Collapsed;
                 _core.NavigateToString(PageHtml());
             }
@@ -187,7 +208,34 @@ namespace HMWT_MUI.Controls
                 }).ToList()
             };
 
-            _pendingJson = JsonSerializer.Serialize(payload, _json);
+            string json = JsonSerializer.Serialize(payload, _json);
+
+            // Полная лента заменяет всё, что ещё не успело уйти. Дописывание и
+            // подгрузка старых записей, наоборот, копятся в очереди: раньше
+            // единственная строка ожидания перезаписывалась следующим
+            // пакетом, и часть пачек «prepend»/«append» терялась.
+            if (type == "feed")
+            {
+                _pendingMessages.Clear();
+            }
+            else if (_pendingMessages.Count > 0)
+            {
+                ChatLog($"queue {type} behind {_pendingMessages.Count} unsent");
+            }
+
+            _pendingMessages.Add(json);
+            if (_pendingMessages.Count > 40)
+            {
+                // Страховка от бесконечного роста, если страница так и не поднялась.
+                _pendingMessages.RemoveAt(0);
+            }
+
+            if (type == "prepend")
+            {
+                ChatLog($"send prepend n={entries.Count} ready={IsReady} core={_core != null} " +
+                        $"queued={_pendingMessages.Count}");
+            }
+
             TrySendPending();
         }
 
@@ -252,16 +300,20 @@ namespace HMWT_MUI.Controls
 
         private void TrySendPending()
         {
-            if (!IsReady || _core == null || string.IsNullOrEmpty(_pendingJson)) return;
+            if (!IsReady || _core == null || _pendingMessages.Count == 0) return;
 
             try
             {
-                _core.PostWebMessageAsJson(_pendingJson);
-                _pendingJson = "";
+                while (_pendingMessages.Count > 0)
+                {
+                    _core.PostWebMessageAsJson(_pendingMessages[0]);
+                    _pendingMessages.RemoveAt(0);
+                }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("[ChatWeb] отправка ленты: " + ex.Message);
+                ChatLog($"send error: {ex.Message}; left={_pendingMessages.Count}");
             }
         }
 
@@ -272,10 +324,19 @@ namespace HMWT_MUI.Controls
                 using var doc = JsonDocument.Parse(e.WebMessageAsJson);
                 string type = doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() : "";
 
+                if (type == "jsLog")
+                {
+                    string text = doc.RootElement.TryGetProperty("text", out var logText)
+                        ? logText.GetString() : "";
+                    ChatLog("js " + (text ?? ""));
+                    return;
+                }
+
                 // «Сохранить…» на карточке файла: байты запрашиваются только
                 // после подтверждения размера, в самой ленте их нет
                 if (type == "older")
                 {
+                    ChatLog("older from page");
                     OlderRequested?.Invoke();
                     return;
                 }
@@ -298,6 +359,7 @@ namespace HMWT_MUI.Controls
                 if (type != "ready") return;
 
                 IsReady = true;
+                ChatLog("ready from page");
                 UpdateVisibility();
                 TrySendPending();
                 Ready?.Invoke();
@@ -306,6 +368,25 @@ namespace HMWT_MUI.Controls
             {
                 Debug.WriteLine("[ChatWeb] сообщение из страницы: " + ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Журнал подгрузки ленты и моста WebView. Пишется только на редких
+        /// событиях (older/prepend/ready), чтобы не раздувать файл.
+        /// </summary>
+        internal static void ChatLog(string text)
+        {
+            try
+            {
+                string dir = HMWT_MUI.AppPaths.Root;
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "chat-feed.log");
+                var info = new FileInfo(path);
+                if (info.Exists && info.Length > 200 * 1024)
+                    File.WriteAllText(path, "");
+                File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {text}\r\n");
+            }
+            catch { }
         }
 
         private static string PageHtml()
@@ -423,6 +504,7 @@ window.chrome.webview.addEventListener('message', (e) => {
   if (!m) return;
   if (m.type === 'feed') render(m.entries || []);
   else if (m.type === 'append') append(m.entries || []);
+  else if (m.type === 'prepend') prepend(m.entries || []);
   else if (m.type === 'image') updateImage(m);
   else if (m.type === 'fileProgress') setFileProgress(m.id, m.percent);
   else if (m.type === 'imageMissing') markImageMissing(m.id);
@@ -616,6 +698,9 @@ function updateImage(m) {
 function prepend(entries) {
   if (!entries || !entries.length) return;
 
+  const empty = feed.querySelector('.empty');
+  if (empty) empty.remove();
+
   const before = document.body.scrollHeight;
   const frag = document.createDocumentFragment();
   for (const e of entries) frag.appendChild(rowFor(e));
@@ -624,6 +709,9 @@ function prepend(entries) {
   const after = document.body.scrollHeight;
   const el = document.scrollingElement || document.documentElement;
   el.scrollTop += (after - before);
+  window.chrome.webview.postMessage({
+    type: 'jsLog', text: 'prepend ' + entries.length + ' scroll ' + before + '->' + after
+  });
 }
 
 let olderAsked = false;
@@ -638,6 +726,9 @@ document.addEventListener('scroll', () => {
 }, { passive: true });
 
 function append(entries) {
+  const empty = feed.querySelector('.empty');
+  if (empty) empty.remove();
+
   for (const e of entries) feed.appendChild(rowFor(e));
 
   if (autoScroll) scrollToBottom();

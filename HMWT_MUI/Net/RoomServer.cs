@@ -2850,6 +2850,16 @@ namespace HMWT_MUI.Net
             }
         }
 
+        /// <summary>
+        /// Сколько всего записей в ленте. Нужно UI: окно GetFeed может быть
+        /// короче истории, и по одному feed.Count не понять, прибавились ли
+        /// новые записи в конце.
+        /// </summary>
+        public int GetFeedCount()
+        {
+            lock (_stateLock) return _feed.Count;
+        }
+
         public bool IsGameMaster(string playerId)
         {
             lock (_stateLock)

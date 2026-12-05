@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using HMWT_MUI.Controls;
 using HMWT_MUI.Helpers;
 using HMWT_MUI.Net;
 using HMWT_MUI.Services;
@@ -315,29 +316,52 @@ namespace HMWT_MUI.Views
         {
             try
             {
-                var all = _session.GetFeed(300);
-                int from = Math.Max(0, _oldestShownIndex - FeedPageSize);
-                if (from >= _oldestShownIndex) return;
+                // GetFeed(300) возвращает последние 300 записей. _oldestShownIndex
+                // считается от полной истории, поэтому для длинных лент его надо
+                // сдвинуть на начало этого окна, иначе страницы уезжают.
+                var all = _session.GetFeed(500);
+                int total = _session.GetFeedCount();
+                int windowStart = Math.Max(0, total - all.Count);
+                int from = Math.Max(windowStart, _oldestShownIndex - FeedPageSize);
+                if (from >= _oldestShownIndex)
+                {
+                    ChatWebView.ChatLog($"older: stop total={total} window={all.Count} " +
+                                        $"oldest={_oldestShownIndex} windowStart={windowStart}");
+                    return;
+                }
 
-                var older = all.Skip(from).Take(_oldestShownIndex - from).ToList();
+                int skip = Math.Max(0, from - windowStart);
+                int take = Math.Min(_oldestShownIndex - from, all.Count - skip);
+                if (take <= 0) return;
+
+                var older = all.Skip(skip).Take(take).ToList();
+                ChatWebView.ChatLog($"older: total={total} window={all.Count} oldest={_oldestShownIndex} " +
+                                    $"from={from} skip={skip} take={take}");
                 ChatWeb.PrependFeed(older);
                 _oldestShownIndex = from;
             }
-            catch (Exception ex) { Debug.WriteLine($"[Chat] older: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Chat] older: {ex.Message}");
+                ChatWebView.ChatLog($"older error: {ex.Message}");
+            }
         }
 
         private void OnChatImageReceived(string imageId, string base64, string extension)
         {
-            if (string.IsNullOrEmpty(base64))
-            {
-                ChatWeb.MarkImageUnavailable(imageId);
-                return;
-            }
-
             _ui.BeginInvoke(new Action(() =>
             {
                 _requestedChatImages.Remove(imageId);
                 _chatImageRequestedAt.Remove(imageId);
+
+                if (string.IsNullOrEmpty(base64))
+                {
+                    // Старая история: файла нет ни у кого. Снимаем вечное
+                    // «загружается» и больше не просим эту картинку.
+                    ChatWeb.MarkImageUnavailable(imageId);
+                    return;
+                }
+
                 if (ChatWeb.IsReady) ChatWeb.UpdateImage(imageId, base64, extension);
             }));
         }
@@ -1317,7 +1341,8 @@ namespace HMWT_MUI.Views
 
         private void UpdateFeed()
         {
-            var feed = _session.GetFeed(300);
+            var feed = _session.GetFeed(500);
+            int totalCount = _session.GetFeedCount();
 
             // Картинки, которых нет в памяти после переподключения, догружаем
             // у ведущего по id. По одной за проход: два запроса подряд хост
@@ -1377,18 +1402,25 @@ namespace HMWT_MUI.Views
                 // запись — игрок видел ряд одинаковых бросков до переподключения.
                 try
                 {
-                    if (_renderedFeedCount < 0 || feed.Count < _renderedFeedCount)
+                    if (_renderedFeedCount < 0 || totalCount < _renderedFeedCount)
                     {
-                        // Первая отрисовка — только последние 25 записей
-                        _oldestShownIndex = Math.Max(0, feed.Count - FeedPageSize);
-                        ChatWeb.SetFeed(feed.Skip(_oldestShownIndex).ToList());
+                        // Первая отрисовка — только последние 25 записей.
+                        // totalCount — вся история, feed может быть её окном.
+                        _oldestShownIndex = Math.Max(0, totalCount - FeedPageSize);
+                        int skip = Math.Max(0, _oldestShownIndex - Math.Max(0, totalCount - feed.Count));
+                        var initial = feed.Skip(skip).ToList();
+                        ChatWebView.ChatLog($"feed total={totalCount} window={feed.Count} " +
+                                            $"oldest={_oldestShownIndex} show={initial.Count}");
+                        ChatWeb.SetFeed(initial);
                     }
-                    else if (feed.Count > _renderedFeedCount)
+                    else if (totalCount > _renderedFeedCount)
                     {
-                        ChatWeb.AppendFeed(feed.Skip(_renderedFeedCount).ToList());
+                        int added = totalCount - _renderedFeedCount;
+                        int skip = Math.Max(0, feed.Count - added);
+                        ChatWeb.AppendFeed(feed.Skip(skip).ToList());
                     }
 
-                    _renderedFeedCount = feed.Count;
+                    _renderedFeedCount = totalCount;
                 }
                 catch (Exception ex)
                 {

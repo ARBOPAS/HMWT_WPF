@@ -387,7 +387,10 @@ namespace HMWT_MUI.Views
 
         private void BuildFogMask()
         {
-            if (_webMapReady) return;
+            // Пока WebGL жив (или ещё грузится), нативный туман не виден:
+            // _world под ним. Его сборка на 1400 секторов стоила ~450 мс
+            // и трижды повторялась при открытии вкладки.
+            if (_webMapReady || WebGlExpected) return;
             var perfWatch = System.Diagnostics.Stopwatch.StartNew();
 
             if (_scene == null) return;

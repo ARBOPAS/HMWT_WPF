@@ -19,6 +19,8 @@ namespace HMWT_MUI.Controls
         private static readonly List<WeakReference> _live = new List<WeakReference>();
         private static int _dialogDepth;
         private bool _started;
+        private bool _hostVisible = true;
+        private bool _failed;
         private CoreWebView2 _core;
         private string _pending = "";
         private int _stateMessages;
@@ -133,9 +135,22 @@ namespace HMWT_MUI.Controls
             }
         }
 
+        /// <summary>
+        /// Явный признак «вкладка карты сейчас на экране». Свой IsVisible у
+        /// UserControl недостаточен: при смене вкладок он может ещё не успеть
+        /// обновиться, а HWND WebView2 уже показывается поверх новой вкладки.
+        /// </summary>
+        public void SetHostVisible(bool visible)
+        {
+            _hostVisible = visible;
+            ApplyWebVisibility();
+        }
+
         private void ApplyWebVisibility()
         {
-            _web.Visibility = IsVisible && IsReady && _dialogDepth == 0
+            if (_web == null) return;
+
+            _web.Visibility = _hostVisible && !_failed && IsVisible && IsReady && _dialogDepth == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
@@ -154,10 +169,13 @@ namespace HMWT_MUI.Controls
                 if (!_live.Any(w => ReferenceEquals(w.Target, this)))
                     _live.Add(new WeakReference(this));
                 if (IsVisible) Start();
+                ApplyWebVisibility();
             };
             Unloaded += (s, e) =>
             {
                 _live.RemoveAll(w => ReferenceEquals(w.Target, this));
+                // Вкладку убрали — HWND не должен остаться поверх соседней.
+                _hostVisible = false;
                 _web.Visibility = Visibility.Collapsed;
             };
             IsVisibleChanged += (s, e) =>
@@ -165,6 +183,7 @@ namespace HMWT_MUI.Controls
                 if (IsVisible) Start();
                 ApplyWebVisibility();
             };
+            SizeChanged += (s, e) => ApplyWebVisibility();
         }
 
         private async void Start()
@@ -182,7 +201,7 @@ namespace HMWT_MUI.Controls
                 // WebView2 с Visibility=Collapsed не получает HWND и может
                 // зависнуть на EnsureCoreWebView2Async. Показываем контрол,
                 // но клики до ready отсекает IsHitTestVisible=false.
-                _web.Visibility = IsVisible && _dialogDepth == 0
+                _web.Visibility = _hostVisible && !_failed && IsVisible && _dialogDepth == 0
                     ? Visibility.Visible : Visibility.Collapsed;
                 await _web.EnsureCoreWebView2Async(environment);
                 if (_web.CoreWebView2 == null) throw new InvalidOperationException("WebView2 не создан");
@@ -213,12 +232,16 @@ namespace HMWT_MUI.Controls
                     HMWT_MUI.PhotoHelper.GetWritableRoot(), CoreWebView2HostResourceAccessKind.Allow);
 
                 _web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0x0B, 0x0D, 0x16);
-                _web.Visibility = Visibility.Visible;
+
+                // Не показываем безусловно: пока шёл await, вкладку могли
+                // закрыть. ApplyWebVisibility проверит host/IsVisible/диалоги.
+                ApplyWebVisibility();
                 _core.Navigate("https://hmwt.map/index.html?v=" + DateTime.Now.Ticks);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("[MapWeb] init: " + ex.Message);
+                _failed = true;
                 _web.Visibility = Visibility.Collapsed;
                 IsHitTestVisible = false;
                 Failed?.Invoke();
@@ -262,6 +285,16 @@ namespace HMWT_MUI.Controls
                         DateTime.Now.ToString("HH:mm:ss.fff") + " send error: " + ex + Environment.NewLine);
                 }
                 catch { }
+
+                // CoreWebView2 уже уничтожен (перезагрузка/закрытие): дальше
+                // слать некуда. Отдаём карту нативному слою, иначе останется
+                // чёрный прямоугольник и таймер будет долбить disposed COM.
+                if (ex is InvalidOperationException || ex.InnerException is System.Runtime.InteropServices.COMException)
+                {
+                    _failed = true;
+                    ApplyWebVisibility();
+                    try { Failed?.Invoke(); } catch { }
+                }
             }
         }
 
@@ -283,7 +316,8 @@ namespace HMWT_MUI.Controls
                         _core.PostWebMessageAsJson(_pending);
                         _pending = "";
                     }
-                    WriteLog("ready");
+                    WriteLog($"ready hostVisible={_hostVisible} isVisible={IsVisible} " +
+                             $"dialogDepth={_dialogDepth}");
                     Ready?.Invoke();
                     return;
                 }

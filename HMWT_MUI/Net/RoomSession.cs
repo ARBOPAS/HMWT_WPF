@@ -1285,7 +1285,15 @@ namespace HMWT_MUI.Net
                 try
                 {
                     string path = Services.ChatImageStore.Resolve(RoomId, imageId, "");
-                    if (path == null) return;
+                    if (path == null)
+                    {
+                        // Файла нет (старая история): пустой ответ — это сигнал
+                        // «покажи „недоступна“», а не повод молчать. Раньше
+                        // ведущий возвращался здесь, и карточка вечно висела
+                        // с надписью «Картинка загружается…».
+                        ChatImageReceived?.Invoke(imageId, "", "");
+                        return;
+                    }
 
                     string base64 = Convert.ToBase64String(File.ReadAllBytes(path));
                     string ext = Path.GetExtension(path);
@@ -1294,6 +1302,7 @@ namespace HMWT_MUI.Net
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[RoomSession] картинка с диска: {ex.Message}");
+                    ChatImageReceived?.Invoke(imageId, "", "");
                 }
                 return;
             }
@@ -1819,6 +1828,18 @@ namespace HMWT_MUI.Net
             // Полученные по сети аватары подставляем сами: снимок может прийти
             // раньше, чем файл, и тогда чужое фото не показалось бы
             return ApplyReceivedPhotos(players);
+        }
+
+        public int GetFeedCount()
+        {
+            if (IsHost)
+            {
+                int server = _server?.GetFeedCount() ?? 0;
+                lock (_hiddenFeedLock) return server + _hiddenFeed.Count;
+            }
+
+            EnsureClientFeedLoaded();
+            lock (_clientFeedLock) return _clientFeed.Count;
         }
 
         public List<FeedEntry> GetFeed(int max = 200)

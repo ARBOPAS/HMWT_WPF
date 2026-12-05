@@ -81,6 +81,16 @@ namespace HMWT_MUI.Views
         /// <summary>Сколько разведанных секторов уже отправлено в WebView.</summary>
         private int _webSeenSent;
         private bool _webMapReady;
+
+        /// <summary>
+        /// WebGL не поднялся, и карту рисует нативный WPF-слой. Только в этом
+        /// режиме нужны тяжёлые WPF-картинка и туман: пока WebGL жив, они
+        /// лежат под ним и только тормозят открытие вкладки.
+        /// </summary>
+        private bool _nativeMapForced;
+
+        /// <summary>Карту рисует WebGL; нативный WPF-слой — только запасной.</summary>
+        private bool WebGlExpected => _webMap != null && !_nativeMapForced;
         private string _webImageHash = "";
 
         /// <summary>
@@ -465,18 +475,6 @@ namespace HMWT_MUI.Views
             Unloaded += (s, e) => MapHotkeys(attach: false);
             _allMaps.Add(new WeakReference<MapView>(this));
 
-            // WebView2 — отдельное окно: при уходе с вкладки карты оно
-            // оставалось поверх чата и других вкладок. Гасим его вместе
-            // с видимостью вида.
-            IsVisibleChanged += (s, e) =>
-            {
-                try
-                {
-                    if (_webMap != null)
-                        _webMap.Visibility = IsVisible ? Visibility.Visible : Visibility.Collapsed;
-                }
-                catch { }
-            };
             _characterId = characterId;
 
             Focusable = true;
@@ -502,9 +500,13 @@ namespace HMWT_MUI.Views
             _webMap.Ready += () =>
             {
                 _webMapReady = true;
-                _webMap.Visibility = Visibility.Visible;
                 _world.Visibility = Visibility.Collapsed;
-                _webSyncTimer?.Start();
+
+                // Не показываем безусловно: пока страница грузилась, вкладку
+                // могли закрыть. Иначе HWND карты всплывал поверх чата/листа.
+                ApplyMapWebVisibility();
+                if (IsVisible) _webSyncTimer?.Start();
+                else _webSyncTimer?.Stop();
 
                 // Страница WebView могла перезагрузиться (или впервые открыться),
                 // а кэш «что уже отправлено» остался от прошлой. Без сброса карта
@@ -529,8 +531,16 @@ namespace HMWT_MUI.Views
             _webMap.Failed += () =>
             {
                 _webMapReady = false;
+                _nativeMapForced = true;
+                _webMap.SetHostVisible(false);
                 _webMap.Visibility = Visibility.Collapsed;
                 _world.Visibility = Visibility.Visible;
+
+                // WebGL не поднялся — только теперь нужны нативные картинка
+                // и туман. До этого их сборка только блокировала UI.
+                EnsureNativeMapImage();
+                BuildFogMask();
+                LogMapLayout("web failed -> native");
             };
             _webMap.TokenMovedWithTrail += OnWebTokenMoved;
             _webMap.TokenMovedLive += OnWebTokenMovedLive;
@@ -586,9 +596,10 @@ namespace HMWT_MUI.Views
                     Services.InitiativeService.Changed += OnCombatantChanged;
                 }
                 Refresh();
+                ApplyMapWebVisibility();
                 _lastRoomActive = _inRoom;
                 _retryTimer.Start();
-                _webSyncTimer.Start();
+                if (IsVisible) _webSyncTimer.Start();
 
                 // WebView2 — отдельное окно (HWND) и всегда выше WPF-слоя,
                 // поэтому «перекрыть» его изнутри окна нельзя. Пока поверх
@@ -620,12 +631,17 @@ namespace HMWT_MUI.Views
                 _visualMoves.Clear();
                 _trailTimer.Stop();
                 _webSyncTimer?.Stop();
+                // Вкладку убрали из дерева: WebView2 нужно погасить сразу,
+                // не полагаясь на IsVisibleChanged.
+                _webMap.SetHostVisible(false);
+                _webMap.Visibility = Visibility.Collapsed;
                 _trails.Clear();
                 _trailTouched.Clear();
                 _trailLayer.Children.Clear();
             };
             IsVisibleChanged += (s, e) =>
             {
+                ApplyMapWebVisibility();
                 if (!IsVisible) return;
                 // Вкладку могли не выгрузить, а просто скрыть; Loaded в таком
                 // случае не срабатывает, и карта оставалась с прошлым кадром.
@@ -733,10 +749,98 @@ namespace HMWT_MUI.Views
         // MapView.Events.cs (partial).
 
 
+        /// <summary>
+        /// Единственное место, где решается, показывать ли WebView2 карты.
+        /// Учитывает видимость вкладки, а не только IsVisible самого контрола:
+        /// при переключении вкладок WPF успевает обновить его позже, и старый
+        /// HWND оставался поверх новой вкладки.
+        /// </summary>
+        private void ApplyMapWebVisibility()
+        {
+            if (_webMap == null) return;
+
+            if (!IsVisible)
+            {
+                _webSyncTimer?.Stop();
+                _webMap.SetHostVisible(false);
+                _webMap.Visibility = Visibility.Collapsed;
+                LogMapLayout("hidden");
+                return;
+            }
+
+            _webMap.Visibility = Visibility.Visible;
+            _webMap.SetHostVisible(true);
+
+            // Возврат на вкладку: раскладка ещё может быть старой. Повторяем
+            // после Loaded, когда известны настоящие границы полотна.
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!IsVisible || _webMap == null) return;
+                _webMap.SetHostVisible(true);
+                if (_webMapReady) _webSyncTimer?.Start();
+                LogMapLayout("visible");
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// Диагностика «панель карты пропала»: пишет реальные высоты строки
+        /// инструментов и экранные прямоугольники полотна/WebView2.
+        /// </summary>
+        private void LogMapLayout(string where)
+        {
+            try
+            {
+                double barH = 0, dmH = 0;
+                if (_mapTopBars != null)
+                {
+                    if (_mapTopBars.Children.Count > 0 &&
+                        _mapTopBars.Children[0] is FrameworkElement bar)
+                        barH = bar.ActualHeight;
+                    if (_mapTopBars.Children.Count > 1 &&
+                        _mapTopBars.Children[1] is FrameworkElement dm)
+                        dmH = dm.ActualHeight;
+                }
+
+                string vp = "-";
+                string web = "-";
+                try
+                {
+                    Point p = _viewport.PointToScreen(new Point(0, 0));
+                    vp = $"{p.X:0},{p.Y:0} {_viewport.ActualWidth:0}x{_viewport.ActualHeight:0}";
+                }
+                catch { }
+                try
+                {
+                    Point p = _webMap.PointToScreen(new Point(0, 0));
+                    web = $"{p.X:0},{p.Y:0} {_webMap.ActualWidth:0}x{_webMap.ActualHeight:0} " +
+                          $"{_webMap.Visibility}/{_webMap.IsVisible}";
+                }
+                catch { }
+
+                string line = $"{where}: mapVisible={IsVisible} " +
+                              $"topBars={_mapTopBars?.Visibility}/{_mapTopBars?.ActualHeight:0} " +
+                              $"bar={barH:0} dm={dmH:0} viewport={vp} web={web} " +
+                              $"ready={_webMapReady} native={_nativeMapForced}";
+
+                string dir = PhotoHelper.GetWritableRoot();
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "map-layout.log");
+                var info = new FileInfo(path);
+                if (info.Exists && info.Length > 200 * 1024)
+                    File.WriteAllText(path, "");
+                File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {line}\r\n");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[MapView] layout log: {ex.Message}");
+            }
+        }
+
         public void Refresh()
         {
             try { if (_mapTopBars != null) _mapTopBars.Visibility = Visibility.Visible; } catch { }
             ShowMapLoading(true, "Загрузка карты…");
+            LogMapLayout("refresh start");
             try
             {
                 LoadCombatants();
